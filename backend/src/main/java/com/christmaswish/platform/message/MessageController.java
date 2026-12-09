@@ -5,11 +5,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -38,6 +41,29 @@ public class MessageController {
             Authentication authentication,
             @PathVariable String wallId) {
         return messageService.ownerMessages(authentication.getName(), wallId);
+    }
+
+    @PostMapping("/api/v1/walls/{wallId}/messages/{messageId}/open")
+    public MessageService.PrivateMessage open(
+            Authentication authentication,
+            @PathVariable String wallId,
+            @PathVariable String messageId) {
+        return messageService.openMessage(
+                authentication.getName(),
+                wallId,
+                messageId);
+    }
+
+    @DeleteMapping("/api/v1/walls/{wallId}/messages/{messageId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            Authentication authentication,
+            @PathVariable String wallId,
+            @PathVariable String messageId) {
+        messageService.deleteMessage(
+                authentication.getName(),
+                wallId,
+                messageId);
     }
 
     public record MessageRequest(

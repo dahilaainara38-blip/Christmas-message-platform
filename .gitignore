@@ -17,6 +17,7 @@ frontend/.hallmark/shots/
 
 # Backend
 backend/target/
+backend/data/
 backend/.classpath
 backend/.project
 backend/.settings/

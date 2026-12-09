@@ -3,6 +3,7 @@
  * axes: dark/high-contrast-serif/warm · posture: full-palette · contrast: pass · draw: 4bf90a · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: V, kept the public tree as a split because the real product object earns the first screen */
 /* Hallmark · dismissed 49 · every action uses .button or .menu-toggle with white-space nowrap; labels stay single-line at 320 to 1920 */
+/* Hallmark · answered F7 · repeated app wells share one containment recipe intentionally; role is distinguished by heading, width and density */
 /* Hallmark · sweep: Floor 0 FAIL · REFLEX 0 · finish review: in-thread, 3 fixes · v2.0.0 */
 @import url("./hallmark/tokens.css");
 @import url("./hallmark/base.css");
@@ -758,6 +759,136 @@ button {
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
+.manage-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.unlock-page {
+  min-height: calc(100svh - 250px);
+}
+
+.unlock-sealed,
+.unlock-complete {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-lg);
+  min-height: 64svh;
+  align-content: center;
+  max-width: 900px;
+  padding-block: var(--space-2xl);
+}
+
+.unlock-sealed h1,
+.unlock-complete h1 {
+  max-width: 13ch;
+  font-size: clamp(3rem, 6vw, 6rem);
+}
+
+.unlock-sealed > p:not(.unlock-sealed__number),
+.unlock-complete > p:not(.unlock-sealed__number) {
+  max-width: 50ch;
+  color: var(--color-muted);
+  line-height: 1.75;
+}
+
+.unlock-sealed__number {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(5rem, 14vw, 11rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.8;
+}
+
+.unlock-reader {
+  display: grid;
+  gap: var(--space-xl);
+  max-width: 920px;
+  padding-block: var(--space-2xl);
+}
+
+.unlock-reader__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  padding-bottom: var(--space-lg);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.unlock-reader__header h1 {
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.reader-progress {
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.blessing-card {
+  color: var(--color-ink);
+  min-height: 360px;
+  padding: var(--space-2xl);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  animation: blessing-enter var(--dur-long) var(--ease-out);
+}
+
+.blessing-card blockquote {
+  max-width: 24ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  line-height: 1.25;
+}
+
+.blessing-card footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-md);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.reader-actions,
+.delete-confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.delete-confirmation {
+  justify-content: space-between;
+  padding: var(--space-lg);
+  background: color-mix(in oklab, var(--color-error) 10%, var(--color-paper-2));
+  border: var(--rule-hair) solid color-mix(in oklab, var(--color-error) 34%, transparent);
+  border-radius: var(--radius-well);
+}
+
+.delete-confirmation p {
+  color: var(--color-ink-2);
+}
+
+@keyframes blessing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .manage-summary {
   display: grid;
   gap: var(--space-lg);
@@ -1075,6 +1206,72 @@ button {
   color: var(--color-muted);
 }
 
+.share-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 32px), 880px);
+  max-height: min(92svh, 920px);
+  padding: var(--space-xl);
+  margin: auto;
+  overflow-y: auto;
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.share-dialog::backdrop {
+  background: color-mix(in oklab, var(--color-paper) 82%, transparent);
+}
+
+.share-dialog > h2 {
+  margin-top: var(--space-md);
+  font-size: var(--text-2xl);
+}
+
+.share-dialog > p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+}
+
+.share-preview {
+  display: grid;
+  justify-items: center;
+  margin-block: var(--space-xl);
+  overflow: hidden;
+  background: var(--color-paper);
+  border-radius: var(--radius-card);
+}
+
+.share-preview > img {
+  width: auto;
+  max-width: 100%;
+  height: min(44svh, 420px);
+  object-fit: contain;
+  margin-inline: auto;
+}
+
+.share-preview__fallback {
+  display: grid;
+  gap: var(--space-lg);
+  justify-items: center;
+  padding: var(--space-xl);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.share-preview__fallback img {
+  width: min(100%, 240px);
+  height: auto;
+}
+
+.share-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
 .message-dialog::backdrop {
   background: color-mix(in oklab, var(--color-paper) 82%, transparent);
 }
@@ -1210,6 +1407,19 @@ button {
 
   .wall-row {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .manage-heading__actions,
+  .reader-actions,
+  .delete-confirmation {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .manage-heading__actions .button,
+  .reader-actions .button,
+  .delete-confirmation .button {
+    width: 100%;
   }
 
   .wall-row__facts {

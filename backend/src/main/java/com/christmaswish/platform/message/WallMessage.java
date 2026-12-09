@@ -48,6 +48,9 @@ public class WallMessage {
     @Column(name = "moderation_reason_code", length = 64)
     private String moderationReasonCode;
 
+    @Column(name = "opened_at")
+    private Instant openedAt;
+
     @Column(name = "created_ip_hash", length = 64)
     private String createdIpHash;
 
@@ -120,6 +123,16 @@ public class WallMessage {
         moderationReasonCode = "REPORTED";
     }
 
+    public void markOpened(Instant now) {
+        if (openedAt == null) {
+            openedAt = now;
+        }
+    }
+
+    public void softDelete(Instant now) {
+        deletedAt = now;
+    }
+
     public String getId() {
         return id;
     }
@@ -156,7 +169,15 @@ public class WallMessage {
         return moderationReasonCode;
     }
 
+    public Instant getOpenedAt() {
+        return openedAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
     }
 }

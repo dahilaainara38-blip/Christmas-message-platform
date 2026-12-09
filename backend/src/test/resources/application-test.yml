@@ -28,3 +28,6 @@ app:
     admin-emails: admin@example.com
   moderation:
     blocked-terms: 违规示例,blocked phrase
+  share:
+    public-base-url: http://example.test
+    asset-dir: target/test-share-assets

@@ -38,6 +38,8 @@ PUT /api/v1/walls/{wallId}/accepting-messages
 GET /api/v1/public/walls/{shareCode}
 POST /api/v1/public/walls/{shareCode}/messages
 GET /api/v1/walls/{wallId}/messages
+POST /api/v1/walls/{wallId}/messages/{messageId}/open
+DELETE /api/v1/walls/{wallId}/messages/{messageId}
 GET /api/v1/admin/messages/quarantine
 POST /api/v1/admin/messages/{messageId}/approve
 POST /api/v1/admin/messages/{messageId}/reject
@@ -48,11 +50,19 @@ POST /api/v1/admin/reports/{reportId}/resolve
 POST /api/v1/public/captcha/challenge
 POST /api/v1/public/captcha/verify
 POST /api/v1/walls/{wallId}/messages/{messageId}/reports
+GET /api/v1/public/walls/{shareCode}/share/og-image
+GET /api/v1/public/walls/{shareCode}/share/poster
+GET /api/v1/public/walls/{shareCode}/share/qr
+GET /share/{shareCode}
 ```
 
 公开写接口具备 Redis 分级限流。超过限制时返回 `429 RATE_LIMITED` 和 `Retry-After`。
 
 管理员账户必须先正常注册，再通过 `ADMIN_EMAILS` 配置并在服务启动时提升。公开注册不会直接授予管理员权限。
+
+分享图片默认保存在 `backend/data/share-assets`，可通过 `SHARE_ASSET_DIR` 调整。`PUBLIC_BASE_URL` 用于生成二维码、分享链接和社交 Meta 的绝对地址。
+
+打开留言会首次写入 `opened_at`，用于服务端阅读进度。删除留言是墙主人可执行的软删除，成功返回 `204 No Content`，公开数量与装饰层会立即同步减少。
 
 ## 测试
 

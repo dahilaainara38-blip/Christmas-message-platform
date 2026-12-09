@@ -1,10 +1,10 @@
 # Christmas Wish 技术报告
 
-版本：1.0
+版本：1.1
 
 日期：2026-12-09
 
-对应提交：`6ef45f3`
+对应版本：`v0.4.0-dev`
 
 ## 1. 项目概述
 
@@ -14,10 +14,11 @@ Christmas Wish 是一个以圣诞树留言墙为首发形态的节日主题留�
 
 ```text
 注册登录 → 创建并发布圣诞树 → 分享公开链接
-→ 匿名或署名留言 → 锁定期间隔离正文 → 到期解锁阅读
+→ 匿名或署名留言 → 锁定期间隔离正文 → 分享传播
+→ 到期逐封拆阅 → 阅读进度 → 回顾与留言管理
 ```
 
-当前目标不是覆盖完整 PRD，而是先验证产品最核心的参与、分享、等待和解锁体验。
+当前目标是在完整 PRD 实现过程中，先验证产品最核心的参与、分享、等待、拆封和管理体验。
 
 ## 2. 技术选型
 
@@ -57,6 +58,7 @@ frontend/src/
 ├── components/
 │   ├── AppShell.vue
 │   ├── CountdownTimer.vue
+│   ├── ShareDialog.vue
 │   └── TreeScene.vue
 ├── lib/
 │   ├── api.ts
@@ -70,7 +72,8 @@ frontend/src/
 │   ├── DashboardView.vue
 │   ├── CreateWallView.vue
 │   ├── PublicTreeView.vue
-│   └── ManageWallView.vue
+│   ├── ManageWallView.vue
+│   └── UnlockExperienceView.vue
 ├── hallmark/
 │   ├── tokens.css
 │   └── base.css
@@ -97,6 +100,7 @@ frontend/src/
 | `admin` | 管理员队列、审核决定和审计日志 |
 | `captcha` | 一次性挑战、验证 Token 和 Redis 存储 |
 | `report` | 树主人举报和举报记录 |
+| `share` | 动态 Meta、二维码、海报和资源缓存 |
 | `festival` | 圣诞节日目录 |
 | `theme` | 主题模板和默认配置 |
 | `common` | 请求 ID、异常响应、ID 和分享码生成 |
@@ -136,7 +140,18 @@ frontend/src/
 2. 未解锁时，管理接口返回 `423 MESSAGE_LOCKED`；
 3. 解锁后，后端再次验证当前用户是否为墙主；
 4. 只有通过验证后才解密正文与昵称；
-5. 公开分享链接始终不能读取私密留言。
+5. 树主人进入独立礼物拆封页，从第一封未读祝福开始阅读；
+6. 首次打开时写入 `opened_at`，刷新后继续保留阅读进度；
+7. 全部读完后显示完成页，可再次按顺序回顾；
+8. 公开分享链接始终不能读取私密留言。
+
+### 4.4 删除留言
+
+1. 删除仅在解锁后对墙主人开放；
+2. 前端要求二次确认；
+3. 后端使用 `deleted_at` 执行软删除；
+4. 删除后的留言不再进入所有者列表、公开数量和装饰层；
+5. 成功响应为标准 `204 No Content`，避免客户端解析空 JSON。
 
 ## 5. 数据设计
 
@@ -149,19 +164,23 @@ Flyway 基线包含：
 | `theme_template` | 模板、能力和默认配置 |
 | `message_wall` | 所有者和墙状态 |
 | `wall_theme` | 当前墙的主题配置 |
-| `wall_message` | 加密留言与署名 |
+| `wall_message` | 加密留言、署名、首次打开时间和软删除时间 |
 | `wall_decoration` | 留言对应的逻辑装饰槽位 |
-| `share_asset` | 二维码与海报预留 |
-| `content_report` | 举报预留 |
-| `audit_log` | 操作审计预留 |
+| `share_asset` | 二维码、海报和 Open Graph 图片缓存 |
+| `content_report` | 举报记录与处置状态 |
+| `audit_log` | 管理员操作审计 |
 | `outbox_job` | 异步任务预留 |
 
 迁移文件：
 
 - [V1__baseline.sql](../backend/src/main/resources/db/migration/V1__baseline.sql)
 - [V2__seed_catalog.sql](../backend/src/main/resources/db/migration/V2__seed_catalog.sql)
+- [V3__add_user_role.sql](../backend/src/main/resources/db/migration/V3__add_user_role.sql)
+- [V4__allow_hidden_messages.sql](../backend/src/main/resources/db/migration/V4__allow_hidden_messages.sql)
+- [V5__extend_share_assets.sql](../backend/src/main/resources/db/migration/V5__extend_share_assets.sql)
+- [V6__add_message_opened_at.sql](../backend/src/main/resources/db/migration/V6__add_message_opened_at.sql)
 
-当前已映射为 JPA 实体的表主要用于垂直闭环；举报、审计、分享资源和异步任务表已建立，但业务逻辑尚未接入。
+账户、留言墙、主题、留言、审核、举报、审计和分享资源均已接入业务逻辑；`outbox_job` 仍为异步扩展预留。
 
 ## 6. 安全与隐私
 
@@ -228,6 +247,29 @@ Flyway 基线包含：
 
 401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前验证码是本地开发挑战，正式生产供应商尚未接入；规则审核也尚未替换为可扩展的审核服务。
 
+### 6.7 分享传播
+
+分享系统包括：
+
+- `/share/{shareCode}` 服务端 HTML，注入动态 `og:title`、`og:description`、`og:image`，随后跳转到公开树；
+- 1200×630 Open Graph 主图；
+- 1080×1440 邀请海报；
+- 512×512 二维码；
+- `share_asset` 按墙配置版本缓存；
+- 前端统一分享面板，支持复制、系统分享、保存二维码和海报。
+
+分享资产只包含公开树标题、邀请语和解锁日期，不包含留言正文、昵称或发送时间。
+
+### 6.8 阅读进度与软删除
+
+拆封体验不改动留言的加密边界：
+
+- 打开接口和删除接口都先验证墙主人身份与解锁状态；
+- `opened_at` 只在首次打开时写入，不会因回顾被覆盖；
+- 删除使用 `deleted_at`，保留密文与审核记录，便于审计和未来恢复策略；
+- 所有者列表、公开计数和装饰查询统一过滤已删除记录；
+- 删除接口返回 `204 No Content`，前端据此结束状态更新。
+
 ## 7. API 清单
 
 | Method | Endpoint | 权限 | 用途 |
@@ -247,6 +289,8 @@ Flyway 基线包含：
 | GET | `/api/v1/public/walls/{shareCode}` | 公开 | 公开树概要 |
 | POST | `/api/v1/public/walls/{shareCode}/messages` | 公开 | 提交留言 |
 | GET | `/api/v1/walls/{id}/messages` | 墙主人且已解锁 | 阅读留言 |
+| POST | `/api/v1/walls/{id}/messages/{messageId}/open` | 墙主人且已解锁 | 记录首次打开 |
+| DELETE | `/api/v1/walls/{id}/messages/{messageId}` | 墙主人且已解锁 | 软删除留言，返回 204 |
 | GET | `/api/v1/admin/messages/quarantine` | 管理员 | 隔离留言队列 |
 | POST | `/api/v1/admin/messages/{id}/approve` | 管理员 | 批准并挂树 |
 | POST | `/api/v1/admin/messages/{id}/reject` | 管理员 | 拒绝留言 |
@@ -257,6 +301,10 @@ Flyway 基线包含：
 | POST | `/api/v1/public/captcha/challenge` | 公开 | 获取一次性挑战 |
 | POST | `/api/v1/public/captcha/verify` | 公开 | 验证并获取 Token |
 | POST | `/api/v1/walls/{id}/messages/{messageId}/reports` | 墙主人且已解锁 | 举报留言 |
+| GET | `/api/v1/public/walls/{shareCode}/share/og-image` | 公开 | Open Graph 主图 |
+| GET | `/api/v1/public/walls/{shareCode}/share/poster` | 公开 | 邀请海报 |
+| GET | `/api/v1/public/walls/{shareCode}/share/qr` | 公开 | 二维码 |
+| GET | `/share/{shareCode}` | 公开 | 分享落地页与社交 Meta |
 
 错误响应统一包含 `code`、`message`、`requestId` 和可选 `details`。
 
@@ -276,6 +324,8 @@ Flyway 基线包含：
 - 原生 `<dialog>` 留言弹层；
 - 明确匿名/署名选择；
 - 加载、空、错误、锁定、已解锁和关闭状态；
+- 礼物拆封、逐封阅读、完成回顾和删除确认；
+- 375px 下的纵向操作布局和单一主操作；
 - 原生表单校验语义；
 - `prefers-reduced-motion`；
 - 即时键盘焦点环。
@@ -283,10 +333,10 @@ Flyway 基线包含：
 Hallmark 最终扫描：
 
 ```text
-0 FAIL · 0 WARN · 5 DISMISSED
+0 FAIL · 0 WARN · 1 ANSWERED · 11 DISMISSED
 ```
 
-5 个 DISMISSED 均为静态扫描无法识别全局 `white-space: nowrap` 导致的按钮标签误报。
+11 个 DISMISSED 均为静态扫描无法识别全局 `white-space: nowrap` 导致的按钮标签误报；ANSWERED 记录了多个应用容器复用同一套 containment recipe 的设计决定。
 
 ## 9. 测试与验证
 
@@ -319,6 +369,13 @@ Hallmark 最终扫描：
 - 验证 Token 只能放行一次请求；
 - 举报后隐藏会从公开树移除留言；
 - 管理员可恢复隐藏留言或驳回举报。
+- 分享落地页包含动态 Open Graph；
+- 分享页面不包含私密留言字段；
+- 二维码、海报和 OG 图均生成成功；
+- 浏览器分享面板可加载海报资源。
+- 首次打开留言写入 `openedAt`；
+- 删除接口返回 204；
+- 删除后所有者列表为空，公开数量与装饰归零。
 
 ### 真实环境
 
@@ -330,6 +387,14 @@ Hallmark 最终扫描：
 ```
 
 同时验证了 375px 手机布局、公开页和 Hallmark 渲染检查。
+
+礼物拆封真实浏览器闭环：
+
+```text
+3 封未读 → 逐封打开 → 完成页 → 刷新保留进度
+→ 再次回顾 → 删除第 1 封 → 公开数量 3 → 2
+→ 装饰数量 3 → 2 → 375px 无横向溢出
+```
 
 真实 Redis 限流验证结果为：
 
@@ -353,10 +418,10 @@ Hallmark 最终扫描：
 - MySQL: `localhost:3307`
 - Redis: `localhost:6379`
 
-MySQL 使用 `3307` 是因为本机 `3306` 已被其他进程占用。
+当前联调容器使用 `3307` 是因为本机 `3306` 已被其他进程占用。仓库示例配置默认使用 `3306`；调整 `MYSQL_PORT` 时需同步修改 `DB_URL`。
 
 ## 11. 当前结论
 
-当前版本已经证明产品最关键的闭包成立：留言可以安全地收集，在解锁前内容不会经 API 泄露，到期后只有墙主人可以阅读。
+当前版本已经证明完整礼物闭环成立：留言可以安全地收集和分享，在解锁前内容不会经 API 泄露，到期后只有墙主人可以逐封拆阅、保留进度和管理内容。
 
-不过，当前版本仍适合作为开发与封闭测试版本，不应直接公开运营。上线前至少需要完成限流、内容审核、邮箱验证、密码找回、分享 meta、生产密钥管理和完整 E2E 自动化。
+当前版本适合内部测试与小范围邀请测试，仍不应直接公开运营。上线前需要完成正式验证码供应商、模型审核、邮箱验证与密码找回、对象存储、主题编辑器、生产可观测性和纳入 CI 的完整 E2E。

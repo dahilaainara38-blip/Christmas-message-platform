@@ -34,6 +34,11 @@ export const router = createRouter({
       component: () => import('../views/ManageWallView.vue'),
     },
     {
+      path: '/wall/:wallId/gift',
+      name: 'unlock-experience',
+      component: () => import('../views/UnlockExperienceView.vue'),
+    },
+    {
       path: '/tree/:shareCode',
       name: 'public-tree',
       component: () => import('../views/PublicTreeView.vue'),

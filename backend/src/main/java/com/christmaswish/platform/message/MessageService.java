@@ -119,21 +119,65 @@ public class MessageService {
                         wallId,
                         "APPROVED")
                 .stream()
-                .map(message -> new PrivateMessage(
-                        message.getId(),
-                        cryptoService.decrypt(
-                                message.getContentCiphertext(),
-                                message.getContentNonce(),
-                                wallId),
-                        "NAMED".equals(message.getDisplayMode())
-                                ? cryptoService.decrypt(
-                                        message.getSenderNameCiphertext(),
-                                        message.getSenderNameNonce(),
-                                        wallId)
-                                : null,
-                        "NAMED".equals(message.getDisplayMode()) ? "NAMED" : "ANONYMOUS",
-                        message.getCreatedAt()))
+                .map(message -> privateView(wallId, message))
                 .toList();
+    }
+
+    @Transactional
+    public PrivateMessage openMessage(String ownerEmail, String wallId, String messageId) {
+        MessageWall wall = requireUnlockedOwnerWall(ownerEmail, wallId);
+        WallMessage message = requireVisibleMessage(wall.getId(), messageId);
+        message.markOpened(Instant.now(clock));
+        messageRepository.save(message);
+        return privateView(wall.getId(), message);
+    }
+
+    @Transactional
+    public void deleteMessage(String ownerEmail, String wallId, String messageId) {
+        MessageWall wall = requireUnlockedOwnerWall(ownerEmail, wallId);
+        WallMessage message = requireVisibleMessage(wall.getId(), messageId);
+        message.softDelete(Instant.now(clock));
+        messageRepository.save(message);
+    }
+
+    private MessageWall requireUnlockedOwnerWall(String ownerEmail, String wallId) {
+        MessageWall wall = wallService.requireOwnedWall(ownerEmail, wallId);
+        if (wall.isLocked(Instant.now(clock))) {
+            throw new ApiException(
+                    HttpStatus.LOCKED,
+                    "MESSAGE_LOCKED",
+                    "圣诞节才能拆开这份礼物。");
+        }
+        return wall;
+    }
+
+    private WallMessage requireVisibleMessage(String wallId, String messageId) {
+        return messageRepository.findById(messageId)
+                .filter(message -> wallId.equals(message.getWallId()))
+                .filter(message -> "APPROVED".equals(message.getModerationStatus()))
+                .filter(message -> message.getDeletedAt() == null)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "MESSAGE_NOT_FOUND",
+                        "留言不存在。"));
+    }
+
+    private PrivateMessage privateView(String wallId, WallMessage message) {
+        return new PrivateMessage(
+                message.getId(),
+                cryptoService.decrypt(
+                        message.getContentCiphertext(),
+                        message.getContentNonce(),
+                        wallId),
+                "NAMED".equals(message.getDisplayMode())
+                        ? cryptoService.decrypt(
+                                message.getSenderNameCiphertext(),
+                                message.getSenderNameNonce(),
+                                wallId)
+                        : null,
+                message.getDisplayMode(),
+                message.getCreatedAt(),
+                message.getOpenedAt());
     }
 
     public record SubmitCommand(
@@ -156,6 +200,7 @@ public class MessageService {
             String content,
             String senderName,
             String displayMode,
-            Instant createdAt) {
+            Instant createdAt,
+            Instant openedAt) {
     }
 }

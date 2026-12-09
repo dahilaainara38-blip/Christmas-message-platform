@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import CountdownTimer from '../components/CountdownTimer.vue'
+import ShareDialog from '../components/ShareDialog.vue'
 import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api, isUnauthorized } from '../lib/api'
 import { formatShanghaiDate } from '../lib/format'
@@ -17,7 +18,7 @@ const messages = ref<PrivateMessage[]>([])
 const state = ref<'loading' | 'locked' | 'unlocked' | 'error'>('loading')
 const error = ref('')
 const actionBusy = ref(false)
-const copyStatus = ref('')
+const shareDialog = ref<InstanceType<typeof ShareDialog> | null>(null)
 const reportingId = ref<string | null>(null)
 const reportReason = ref<'INAPPROPRIATE' | 'SPAM' | 'PRIVACY' | 'OTHER'>('INAPPROPRIATE')
 const reportDetail = ref('')
@@ -27,7 +28,7 @@ const reportError = ref('')
 
 const wallId = computed(() => String(route.params.wallId))
 const shareUrl = computed(() =>
-  wall.value ? new URL(`/tree/${wall.value.shareCode}`, window.location.origin).toString() : '',
+  wall.value ? new URL(`/share/${wall.value.shareCode}`, window.location.origin).toString() : '',
 )
 
 async function load() {
@@ -56,14 +57,8 @@ async function load() {
   }
 }
 
-async function copyShareLink() {
-  copyStatus.value = ''
-  try {
-    await navigator.clipboard.writeText(shareUrl.value)
-    copyStatus.value = '分享链接已复制。'
-  } catch {
-    copyStatus.value = '复制没有成功，请手动选择链接。'
-  }
+function openShare() {
+  shareDialog.value?.open()
 }
 
 async function toggleAccepting() {
@@ -126,9 +121,18 @@ onMounted(load)
             <p v-if="wall.intro">{{ wall.intro }}</p>
             <p class="status-line">{{ wall.lifecycleStatus === 'PUBLISHED' ? '已分享' : '草稿' }}</p>
           </div>
-          <RouterLink class="button button--quiet" :to="`/tree/${wall.shareCode}`">
-            打开公开树
-          </RouterLink>
+          <div class="manage-heading__actions">
+            <RouterLink class="button button--quiet" :to="`/tree/${wall.shareCode}`">
+              打开公开树
+            </RouterLink>
+            <RouterLink
+              v-if="!wall.locked"
+              class="button button--primary"
+              :to="`/wall/${wall.id}/gift`"
+            >
+              开启祝福
+            </RouterLink>
+          </div>
         </header>
 
         <div class="manage-grid">
@@ -153,11 +157,10 @@ onMounted(load)
               <label for="share-link">公开分享链接</label>
               <div class="inline-control">
                 <input id="share-link" :value="shareUrl" type="text" readonly />
-                <button class="button button--quiet" type="button" @click="copyShareLink">
-                  复制链接
+                <button class="button button--quiet" type="button" @click="openShare">
+                  分享和保存
                 </button>
               </div>
-              <p class="field-help" aria-live="polite">{{ copyStatus }}</p>
             </div>
 
             <button
@@ -245,5 +248,11 @@ onMounted(load)
         <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
       </template>
     </main>
+    <ShareDialog
+      v-if="wall"
+      ref="shareDialog"
+      :share-code="wall.shareCode"
+      :title="wall.title"
+    />
   </AppShell>
 </template>

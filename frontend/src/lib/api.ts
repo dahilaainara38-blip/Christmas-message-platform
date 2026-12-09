@@ -160,6 +160,16 @@ export const api = {
     }),
   ownerMessages: (wallId: string) =>
     request<PrivateMessage[]>(`/walls/${encodeURIComponent(wallId)}/messages`),
+  openMessage: (wallId: string, messageId: string) =>
+    request<PrivateMessage>(
+      `/walls/${encodeURIComponent(wallId)}/messages/${encodeURIComponent(messageId)}/open`,
+      { method: 'POST' },
+    ),
+  deleteMessage: (wallId: string, messageId: string) =>
+    request<void>(
+      `/walls/${encodeURIComponent(wallId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: 'DELETE' },
+    ),
   quarantineQueue: () =>
     request<QuarantinedMessage[]>('/admin/messages/quarantine'),
   hiddenMessages: () =>

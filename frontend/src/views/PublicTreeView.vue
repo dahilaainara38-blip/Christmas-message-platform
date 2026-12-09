@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import CaptchaDialog from '../components/CaptchaDialog.vue'
 import CountdownTimer from '../components/CountdownTimer.vue'
+import ShareDialog from '../components/ShareDialog.vue'
 import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api } from '../lib/api'
 import { formatShanghaiDate } from '../lib/format'
@@ -15,20 +16,18 @@ const state = ref<'loading' | 'ready' | 'error'>('loading')
 const loadError = ref('')
 const dialog = ref<HTMLDialogElement | null>(null)
 const captchaDialog = ref<InstanceType<typeof CaptchaDialog> | null>(null)
+const shareDialog = ref<InstanceType<typeof ShareDialog> | null>(null)
 const content = ref('')
 const senderName = ref('')
 const displayMode = ref<'ANONYMOUS' | 'NAMED'>('ANONYMOUS')
 const submitting = ref(false)
 const submitError = ref('')
 const submitSuccess = ref('')
-const shareStatus = ref('')
 const submitForm = () => {
   void submitMessage()
 }
 
 const shareCode = computed(() => String(route.params.shareCode))
-const shareUrl = computed(() => window.location.href)
-
 async function load() {
   state.value = 'loading'
   loadError.value = ''
@@ -93,14 +92,8 @@ async function submitMessage(captchaToken?: string) {
   }
 }
 
-async function copyShareLink() {
-  shareStatus.value = ''
-  try {
-    await navigator.clipboard.writeText(shareUrl.value)
-    shareStatus.value = '链接已复制。'
-  } catch {
-    shareStatus.value = '复制没有成功，请手动复制地址。'
-  }
+function openShare() {
+  shareDialog.value?.open()
 }
 
 onMounted(load)
@@ -146,11 +139,10 @@ onMounted(load)
               <button v-else class="button button--quiet" type="button" disabled>
                 这棵树已经停止接收祝福
               </button>
-              <button class="button button--quiet" type="button" @click="copyShareLink">
+              <button class="button button--quiet" type="button" @click="openShare">
                 分享这棵树
               </button>
             </div>
-            <p class="field-help" aria-live="polite">{{ shareStatus }}</p>
             <p v-if="submitSuccess" class="notice notice--success" role="status">
               {{ submitSuccess }}
             </p>
@@ -233,5 +225,11 @@ onMounted(load)
       </form>
     </dialog>
     <CaptchaDialog ref="captchaDialog" @verified="submitMessage" />
+    <ShareDialog
+      v-if="wall"
+      ref="shareDialog"
+      :share-code="wall.shareCode"
+      :title="wall.title"
+    />
   </AppShell>
 </template>

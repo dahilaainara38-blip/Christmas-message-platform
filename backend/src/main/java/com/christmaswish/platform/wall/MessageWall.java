@@ -188,4 +188,8 @@ public class MessageWall {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
 }

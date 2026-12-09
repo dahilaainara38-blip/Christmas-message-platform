@@ -44,6 +44,7 @@ class ReportWorkflowIntegrationTests {
     @BeforeEach
     void setUpCatalog() {
         jdbcTemplate.update("delete from content_report");
+        jdbcTemplate.update("delete from share_asset");
         jdbcTemplate.update("delete from wall_decoration");
         jdbcTemplate.update("delete from wall_message");
         jdbcTemplate.update("delete from wall_theme");

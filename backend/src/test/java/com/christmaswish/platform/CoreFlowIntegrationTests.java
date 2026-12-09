@@ -2,9 +2,12 @@ package com.christmaswish.platform;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 
 import com.jayway.jsonpath.JsonPath;
 import java.sql.Timestamp;
@@ -39,6 +42,7 @@ class CoreFlowIntegrationTests {
     @BeforeEach
     void seedCatalog() {
         jdbcTemplate.update("delete from content_report");
+        jdbcTemplate.update("delete from share_asset");
         jdbcTemplate.update("delete from wall_decoration");
         jdbcTemplate.update("delete from wall_message");
         jdbcTemplate.update("delete from wall_theme");
@@ -181,6 +185,23 @@ class CoreFlowIntegrationTests {
                 .andExpect(jsonPath("$.content").doesNotExist())
                 .andExpect(jsonPath("$.senderName").doesNotExist());
 
+        mockMvc.perform(get("/share/{shareCode}", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("og:title")))
+                .andExpect(content().string(containsString(shareCode)))
+                .andExpect(content().string(
+                        org.hamcrest.Matchers.not(containsString("愿你平安喜乐"))));
+        mockMvc.perform(get("/api/v1/public/walls/{shareCode}/share/qr", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mockMvc.perform(get("/api/v1/public/walls/{shareCode}/share/poster", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+        mockMvc.perform(get("/api/v1/public/walls/{shareCode}/share/og-image", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+
         mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId)
                         .session(ownerSession))
                 .andExpect(status().isLocked())
@@ -196,7 +217,54 @@ class CoreFlowIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].content").value("愿你平安喜乐，万事胜意。"))
                 .andExpect(jsonPath("$[0].senderName").doesNotExist())
-                .andExpect(jsonPath("$[0].displayMode").value("ANONYMOUS"));
+                .andExpect(jsonPath("$[0].displayMode").value("ANONYMOUS"))
+                .andExpect(jsonPath("$[0].openedAt").doesNotExist());
+
+        String messageId = jdbcTemplate.queryForObject(
+                "select id from wall_message where wall_id = ?",
+                String.class,
+                wallId);
+        MvcResult openedResult = mockMvc.perform(post(
+                                "/api/v1/walls/{wallId}/messages/{messageId}/open",
+                                wallId,
+                                messageId)
+                        .session(ownerSession)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openedAt").isNotEmpty())
+                .andReturn();
+        String openedAt = JsonPath.read(
+                openedResult.getResponse().getContentAsString(),
+                "$.openedAt");
+
+        mockMvc.perform(post("/api/v1/walls/{wallId}/messages/{messageId}/open", wallId, messageId)
+                        .session(ownerSession)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openedAt").value(openedAt));
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].openedAt").value(openedAt));
+
+        mockMvc.perform(delete(
+                        "/api/v1/walls/{wallId}/messages/{messageId}",
+                        wallId,
+                        messageId)
+                        .session(ownerSession)
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/v1/public/walls/{shareCode}", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.messageCount").value(0))
+                .andExpect(jsonPath("$.decorations.length()").value(0));
 
         mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId))
                 .andExpect(status().isUnauthorized());

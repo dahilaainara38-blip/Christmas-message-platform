@@ -56,6 +56,7 @@ export interface PrivateMessage {
   senderName: string | null
   displayMode: 'NAMED' | 'ANONYMOUS'
   createdAt: string
+  openedAt?: string | null
 }
 
 export interface SubmitResult {
