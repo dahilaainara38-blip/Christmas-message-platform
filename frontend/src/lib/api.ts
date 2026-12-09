@@ -8,10 +8,13 @@ import type {
   PublicWall,
   QuarantinedMessage,
   SubmitResult,
+  ThemeSelection,
+  ThemeTemplate,
   User,
   WallDetail,
   WallDraft,
   WallSummary,
+  WallTheme,
 } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
@@ -148,6 +151,14 @@ export const api = {
     }),
   publicWall: (shareCode: string) =>
     request<PublicWall>(`/public/walls/${encodeURIComponent(shareCode)}`),
+  themeTemplate: () => request<ThemeTemplate>('/public/themes/christmas-tree'),
+  wallTheme: (wallId: string) =>
+    request<WallTheme>(`/walls/${encodeURIComponent(wallId)}/theme`),
+  updateWallTheme: (wallId: string, input: ThemeSelection) =>
+    request<WallTheme>(`/walls/${encodeURIComponent(wallId)}/theme`, {
+      method: 'PUT',
+      body: input,
+    }),
   submitMessage: (shareCode: string, input: MessageDraft, captchaToken?: string) =>
     request<SubmitResult>(`/public/walls/${encodeURIComponent(shareCode)}/messages`, {
       method: 'POST',

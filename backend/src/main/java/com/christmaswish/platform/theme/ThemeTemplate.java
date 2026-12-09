@@ -74,8 +74,20 @@ public class ThemeTemplate {
         return templateVersion;
     }
 
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getRendererKey() {
+        return rendererKey;
+    }
+
     public int getConfigSchemaVersion() {
         return configSchemaVersion;
+    }
+
+    public Map<String, Object> getCapabilities() {
+        return capabilities;
     }
 
     public Map<String, Object> getDefaultConfig() {

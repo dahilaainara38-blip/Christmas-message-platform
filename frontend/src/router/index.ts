@@ -39,6 +39,11 @@ export const router = createRouter({
       component: () => import('../views/UnlockExperienceView.vue'),
     },
     {
+      path: '/wall/:wallId/theme',
+      name: 'theme-editor',
+      component: () => import('../views/ThemeEditorView.vue'),
+    },
+    {
       path: '/tree/:shareCode',
       name: 'public-tree',
       component: () => import('../views/PublicTreeView.vue'),

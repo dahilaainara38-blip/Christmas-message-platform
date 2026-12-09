@@ -7,13 +7,14 @@ import ShareDialog from '../components/ShareDialog.vue'
 import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api, isUnauthorized } from '../lib/api'
 import { formatShanghaiDate } from '../lib/format'
-import type { PrivateMessage, WallDetail } from '../lib/types'
+import type { PrivateMessage, ThemeConfig, WallDetail } from '../lib/types'
 import { useAuth } from '../stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
 const wall = ref<WallDetail | null>(null)
+const theme = ref<ThemeConfig | null>(null)
 const messages = ref<PrivateMessage[]>([])
 const state = ref<'loading' | 'locked' | 'unlocked' | 'error'>('loading')
 const error = ref('')
@@ -41,6 +42,7 @@ async function load() {
       return
     }
     wall.value = await api.wall(wallId.value)
+    theme.value = (await api.wallTheme(wallId.value)).config
     if (wall.value.locked) {
       state.value = 'locked'
       return
@@ -125,6 +127,9 @@ onMounted(load)
             <RouterLink class="button button--quiet" :to="`/tree/${wall.shareCode}`">
               打开公开树
             </RouterLink>
+            <RouterLink class="button button--quiet" :to="`/wall/${wall.id}/theme`">
+              编辑主题
+            </RouterLink>
             <RouterLink
               v-if="!wall.locked"
               class="button button--primary"
@@ -141,6 +146,7 @@ onMounted(load)
             :message-count="wall.messageCount"
             :decorations="[]"
             :locked="wall.locked"
+            :theme="theme"
             compact
           />
 

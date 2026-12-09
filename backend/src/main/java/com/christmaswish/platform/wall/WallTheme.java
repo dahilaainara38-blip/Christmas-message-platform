@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -46,5 +47,18 @@ public class WallTheme {
 
     public Map<String, Object> getConfig() {
         return config;
+    }
+
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void updateConfig(Map<String, Object> nextConfig) {
+        this.config = new LinkedHashMap<>(nextConfig);
+        this.updatedAt = Instant.now();
     }
 }

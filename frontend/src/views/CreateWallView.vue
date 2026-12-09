@@ -2,8 +2,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
+import ThemePicker from '../components/ThemePicker.vue'
 import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api, isUnauthorized } from '../lib/api'
+import {
+  configFromSelection,
+  DEFAULT_THEME_OPTIONS,
+  selectionFromTheme,
+} from '../lib/theme'
+import type { ThemeOptions, ThemeSelection } from '../lib/types'
 import { useAuth } from '../stores/auth'
 
 const auth = useAuth()
@@ -27,9 +34,13 @@ const unlockAt = ref(defaultUnlockAt())
 const loading = ref(false)
 const error = ref('')
 const fieldErrors = ref<Record<string, string>>({})
+const themeOptions = ref<ThemeOptions>(DEFAULT_THEME_OPTIONS)
+const themeSelection = ref<ThemeSelection>(selectionFromTheme(null))
+const themeReady = ref(false)
 
 const previewTitle = computed(() => title.value.trim() || '你的圣诞树')
 const subject = computed(() => recipientName.value.trim() || '重要的人')
+const previewTheme = computed(() => configFromSelection(themeSelection.value))
 
 async function submit() {
   error.value = ''
@@ -47,6 +58,7 @@ async function submit() {
       intro: intro.value,
       unlockAt: new Date(unlockAt.value).toISOString(),
     })
+    await api.updateWallTheme(wall.id, themeSelection.value)
     await api.publishWall(wall.id)
     await router.push(`/wall/${wall.id}`)
   } catch (reason) {
@@ -70,9 +82,21 @@ onMounted(async () => {
     const user = await auth.restore()
     if (!user) {
       await router.replace('/login?redirect=/create')
+      return
     }
   } catch {
     error.value = '登录状态暂时无法确认。'
+    return
+  }
+
+  try {
+    const template = await api.themeTemplate()
+    themeOptions.value = template.options
+    themeSelection.value = selectionFromTheme(template.defaultConfig)
+  } catch {
+    // The fallback options mirror the active template and keep creation usable.
+  } finally {
+    themeReady.value = true
   }
 })
 </script>
@@ -144,12 +168,18 @@ onMounted(async () => {
               <p class="field-help">以服务器时间为准。收到第一条祝福后只能延后。</p>
             </div>
 
+            <ThemePicker
+              v-model="themeSelection"
+              :options="themeOptions"
+              :disabled="!themeReady || loading"
+            />
+
             <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
 
             <button
               class="button button--primary button--full"
               type="submit"
-              :disabled="loading"
+              :disabled="loading || !themeReady"
               style="white-space: nowrap"
             >
               {{ loading ? '发布中' : '发布圣诞树' }}
@@ -167,6 +197,7 @@ onMounted(async () => {
             :message-count="0"
             :decorations="[]"
             :locked="true"
+            :theme="previewTheme"
             compact
           />
           <div class="preview-copy">

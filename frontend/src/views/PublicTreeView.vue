@@ -153,6 +153,7 @@ onMounted(load)
             :decorations="wall.decorations"
             :message-count="wall.messageCount"
             :locked="wall.locked"
+            :theme="wall.theme"
           />
         </section>
 

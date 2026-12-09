@@ -37,9 +37,12 @@ POST /api/v1/walls/{wallId}/publish
 PUT /api/v1/walls/{wallId}/accepting-messages
 GET /api/v1/public/walls/{shareCode}
 POST /api/v1/public/walls/{shareCode}/messages
+GET /api/v1/public/themes/christmas-tree
 GET /api/v1/walls/{wallId}/messages
 POST /api/v1/walls/{wallId}/messages/{messageId}/open
 DELETE /api/v1/walls/{wallId}/messages/{messageId}
+GET /api/v1/walls/{wallId}/theme
+PUT /api/v1/walls/{wallId}/theme
 GET /api/v1/admin/messages/quarantine
 POST /api/v1/admin/messages/{messageId}/approve
 POST /api/v1/admin/messages/{messageId}/reject

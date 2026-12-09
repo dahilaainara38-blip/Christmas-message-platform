@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -64,7 +65,11 @@ class CoreFlowIntegrationTests {
                 )
                 values (?, ?, 'christmas-tree', 1, '冬夜森林', 'christmas-tree-v1',
                     1,
-                    JSON_OBJECT('backgrounds', JSON_ARRAY('snow-night')),
+                    JSON_OBJECT(
+                        'backgrounds', JSON_ARRAY('snow-night', 'forest-dawn'),
+                        'palettes', JSON_ARRAY('winter-wonderland', 'champagne-gold', 'snow-silver'),
+                        'toppers', JSON_ARRAY('star', 'snowflake', 'ribbon')
+                    ),
                     JSON_OBJECT(
                         'schemaVersion', 1,
                         'templateKey', 'christmas-tree',
@@ -135,6 +140,50 @@ class CoreFlowIntegrationTests {
                 publishResult.getResponse().getContentAsString(),
                 "$.shareCode");
 
+        mockMvc.perform(get("/api/v1/public/themes/christmas-tree"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.templateKey").value("christmas-tree"))
+                .andExpect(jsonPath("$.options.backgrounds.length()").value(2))
+                .andExpect(jsonPath("$.options.palettes.length()").value(3))
+                .andExpect(jsonPath("$.options.toppers.length()").value(3));
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/theme", wallId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.config.background").value("snow-night"))
+                .andExpect(jsonPath("$.config.palette").value("winter-wonderland"))
+                .andExpect(jsonPath("$.config.topper").value("star"));
+
+        mockMvc.perform(put("/api/v1/walls/{wallId}/theme", wallId)
+                        .session(ownerSession)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "background": "forest-dawn",
+                                  "palette": "champagne-gold",
+                                  "topper": "snowflake"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.config.background").value("forest-dawn"))
+                .andExpect(jsonPath("$.config.palette").value("champagne-gold"))
+                .andExpect(jsonPath("$.config.topper").value("snowflake"));
+
+        mockMvc.perform(put("/api/v1/walls/{wallId}/theme", wallId)
+                        .session(ownerSession)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "background": "not-a-theme",
+                                  "palette": "champagne-gold",
+                                  "topper": "snowflake"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_THEME_OPTION"));
+
         mockMvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -162,6 +211,9 @@ class CoreFlowIntegrationTests {
         mockMvc.perform(get("/api/v1/walls/{wallId}", wallId)
                         .session(friendSession))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/walls/{wallId}/theme", wallId)
+                        .session(friendSession))
+                .andExpect(status().isNotFound());
 
         mockMvc.perform(post("/api/v1/public/walls/{shareCode}/messages", shareCode)
                         .with(csrf())
@@ -182,6 +234,9 @@ class CoreFlowIntegrationTests {
                 .andExpect(jsonPath("$.locked").value(true))
                 .andExpect(jsonPath("$.messageCount").value(1))
                 .andExpect(jsonPath("$.decorations.length()").value(1))
+                .andExpect(jsonPath("$.theme.background").value("forest-dawn"))
+                .andExpect(jsonPath("$.theme.palette").value("champagne-gold"))
+                .andExpect(jsonPath("$.theme.topper").value("snowflake"))
                 .andExpect(jsonPath("$.content").doesNotExist())
                 .andExpect(jsonPath("$.senderName").doesNotExist());
 

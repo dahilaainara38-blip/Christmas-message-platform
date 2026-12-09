@@ -129,6 +129,10 @@ public class MessageWall {
         this.acceptingMessages = acceptingMessages;
     }
 
+    public void markConfigurationChanged() {
+        updatedAt = Instant.now();
+    }
+
     public boolean isLocked(Instant now) {
         return now.isBefore(unlockAt);
     }

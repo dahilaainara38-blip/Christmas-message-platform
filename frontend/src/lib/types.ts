@@ -31,6 +31,51 @@ export interface WallDetail extends WallSummary {
   createdAt: string
 }
 
+export type ThemeBackground = 'snow-night' | 'forest-dawn'
+export type ThemePalette =
+  | 'winter-wonderland'
+  | 'champagne-gold'
+  | 'snow-silver'
+export type ThemeTopper = 'star' | 'snowflake' | 'ribbon'
+
+export interface ThemeConfig {
+  schemaVersion: number
+  templateKey: string
+  templateVersion: number
+  background: ThemeBackground
+  palette: ThemePalette
+  topper: ThemeTopper
+  decorationKinds?: string[]
+}
+
+export interface ThemeSelection {
+  background: ThemeBackground
+  palette: ThemePalette
+  topper: ThemeTopper
+}
+
+export interface ThemeOptions {
+  backgrounds: ThemeBackground[]
+  palettes: ThemePalette[]
+  toppers: ThemeTopper[]
+}
+
+export interface ThemeTemplate {
+  templateKey: string
+  displayName: string
+  rendererKey: string
+  schemaVersion: number
+  options: ThemeOptions
+  defaultConfig: ThemeConfig
+}
+
+export interface WallTheme {
+  wallId: string
+  config: ThemeConfig
+  options: ThemeOptions
+  defaultConfig: ThemeConfig
+}
+
 export interface Decoration {
   slot: string
   kind: 'bauble' | 'bell' | 'gift' | 'letter'
@@ -42,7 +87,7 @@ export interface PublicWall {
   title: string
   recipientName: string | null
   intro: string | null
-  theme: Record<string, unknown>
+  theme: ThemeConfig
   messageCount: number
   locked: boolean
   unlockAt: string
