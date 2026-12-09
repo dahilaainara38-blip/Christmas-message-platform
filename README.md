@@ -114,8 +114,20 @@ Playwright 会自动启动 Spring Boot 和 Vite，并验证注册、创建、分
 - [技术报告](docs/TECHNICAL_REPORT.md)
 - [问题记录与状态总结](docs/ISSUES_AND_STATUS.md)
 - [当前实现状态](docs/IMPLEMENTATION_STATUS.md)
+- [生产部署、备份、恢复与回滚](docs/DEPLOYMENT.md)
 - [数据库基线迁移](backend/src/main/resources/db/migration/V1__baseline.sql)
+
+## 生产部署
+
+```bash
+cp .env.prod.example .env.prod
+# 填写数据库密码、加密密钥、公开地址和 Cookie Secure 配置
+make prod-build
+make prod-up
+```
+
+生产栈包含非 root 的 Spring Boot 与 Nginx 容器、同域 API/分享代理、MySQL、Redis、健康检查、持久化分享资源和备份恢复脚本。完整步骤见[生产部署文档](docs/DEPLOYMENT.md)。
 
 ## 当前阶段
 
-核心闭环、安全加固、基础内容审核、验证码、举报处置、分享传播、礼物拆封、主题配置编辑器和分层渲染器已经完成并通过自动化与真实浏览器联调。高分辨率主树、背景与雪层已经接入，下一阶段进入正式验证码供应商、对象存储和生产部署加固。
+核心闭环、安全加固、基础内容审核、验证码、举报处置、分享传播、礼物拆封、主题配置编辑器、分层渲染、Playwright CI 和生产部署基础已经完成。下一阶段进入正式验证码供应商、模型审核、对象存储/CDN 和生产可观测性。

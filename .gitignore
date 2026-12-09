@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.prod.example
 
 # IDE
 .idea/
@@ -16,6 +17,7 @@ frontend/.vite/
 frontend/.hallmark/shots/
 frontend/playwright-report/
 frontend/test-results/
+backups/
 
 # Backend
 backend/target/

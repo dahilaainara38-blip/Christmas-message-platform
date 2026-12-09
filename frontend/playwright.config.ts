@@ -8,6 +8,37 @@ const databaseUrl =
 const redisHost = process.env.E2E_REDIS_HOST ?? '127.0.0.1'
 const redisPort = process.env.E2E_REDIS_PORT ?? '6379'
 const reuseExistingServer = !process.env.CI
+const webServers =
+  process.env.E2E_SKIP_WEBSERVER === '1'
+    ? undefined
+    : [
+        {
+          command: './mvnw -q spring-boot:run',
+          cwd: '../backend',
+          url: `${backendUrl}/actuator/health`,
+          timeout: 120_000,
+          reuseExistingServer,
+          env: {
+            SPRING_PROFILES_ACTIVE: 'local',
+            DB_URL: databaseUrl,
+            DB_USERNAME: process.env.E2E_DB_USERNAME ?? 'christmas',
+            DB_PASSWORD: process.env.E2E_DB_PASSWORD ?? 'christmas_dev',
+            REDIS_HOST: redisHost,
+            REDIS_PORT: redisPort,
+            MESSAGE_ENCRYPTION_KEY:
+              process.env.MESSAGE_ENCRYPTION_KEY ??
+              'VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=',
+            PUBLIC_BASE_URL: frontendUrl,
+            SHARE_ASSET_DIR: 'target/e2e-share-assets',
+          },
+        },
+        {
+          command: 'npm run dev -- --host 127.0.0.1',
+          url: frontendUrl,
+          timeout: 60_000,
+          reuseExistingServer,
+        },
+      ]
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -33,32 +64,5 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'off',
   },
-  webServer: [
-    {
-      command: './mvnw -q spring-boot:run',
-      cwd: '../backend',
-      url: `${backendUrl}/actuator/health`,
-      timeout: 120_000,
-      reuseExistingServer,
-      env: {
-        SPRING_PROFILES_ACTIVE: 'local',
-        DB_URL: databaseUrl,
-        DB_USERNAME: process.env.E2E_DB_USERNAME ?? 'christmas',
-        DB_PASSWORD: process.env.E2E_DB_PASSWORD ?? 'christmas_dev',
-        REDIS_HOST: redisHost,
-        REDIS_PORT: redisPort,
-        MESSAGE_ENCRYPTION_KEY:
-          process.env.MESSAGE_ENCRYPTION_KEY ??
-          'VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=',
-        PUBLIC_BASE_URL: frontendUrl,
-        SHARE_ASSET_DIR: 'target/e2e-share-assets',
-      },
-    },
-    {
-      command: 'npm run dev -- --host 127.0.0.1',
-      url: frontendUrl,
-      timeout: 60_000,
-      reuseExistingServer,
-    },
-  ],
+  webServer: webServers,
 })
