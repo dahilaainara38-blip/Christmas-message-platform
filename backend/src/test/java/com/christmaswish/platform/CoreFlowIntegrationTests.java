@@ -1,0 +1,202 @@
+package com.christmaswish.platform;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@SpringBootTest
+class CoreFlowIntegrationTests {
+
+    private static final String FESTIVAL_ID = "01JZZZZZZZZZZZZZZZZZZZZZ00";
+    private static final String TEMPLATE_ID = "01JZZZZZZZZZZZZZZZZZZZZZ01";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void seedCatalog() {
+        jdbcTemplate.update("delete from wall_decoration");
+        jdbcTemplate.update("delete from wall_message");
+        jdbcTemplate.update("delete from wall_theme");
+        jdbcTemplate.update("delete from message_wall");
+        jdbcTemplate.update("delete from theme_template");
+        jdbcTemplate.update("delete from festival");
+        jdbcTemplate.update("delete from app_user");
+
+        jdbcTemplate.update("""
+                insert into festival (id, code, name, description, enabled, created_at, updated_at)
+                values (?, 'CHRISTMAS', '圣诞节', '测试节日', true, current_timestamp, current_timestamp)
+                """, FESTIVAL_ID);
+        jdbcTemplate.update("""
+                insert into theme_template (
+                    id, festival_id, template_key, template_version, display_name, renderer_key,
+                    config_schema_version, capabilities, default_config, status, published_at,
+                    created_at, updated_at
+                )
+                values (?, ?, 'christmas-tree', 1, '冬夜森林', 'christmas-tree-v1',
+                    1,
+                    JSON_OBJECT('backgrounds', JSON_ARRAY('snow-night')),
+                    JSON_OBJECT(
+                        'schemaVersion', 1,
+                        'templateKey', 'christmas-tree',
+                        'templateVersion', 1,
+                        'palette', 'winter-wonderland',
+                        'background', 'snow-night',
+                        'topper', 'star'
+                    ),
+                    'PUBLISHED', current_timestamp, current_timestamp, current_timestamp)
+                """,
+                TEMPLATE_ID,
+                FESTIVAL_ID);
+    }
+
+    @Test
+    void completesCreateShareSubmitAndUnlockWithoutLeakingLockedContent() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "owner@example.com",
+                                  "password": "winterwish2026",
+                                  "nickname": "树主人"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("owner@example.com"));
+
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "owner@example.com",
+                                  "password": "winterwish2026"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession ownerSession = (MockHttpSession) loginResult.getRequest().getSession(false);
+
+        String unlockAt = Instant.now().plus(1, ChronoUnit.DAYS).toString();
+        MvcResult createResult = mockMvc.perform(post("/api/v1/walls")
+                        .session(ownerSession)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "给你的一棵圣诞树",
+                                  "recipientName": "小满",
+                                  "intro": "愿所有美好如约而至",
+                                  "unlockAt": "%s"
+                                }
+                                """.formatted(unlockAt)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lifecycleStatus").value("DRAFT"))
+                .andReturn();
+        String wallId = JsonPath.read(createResult.getResponse().getContentAsString(), "$.id");
+
+        MvcResult publishResult = mockMvc.perform(post("/api/v1/walls/{wallId}/publish", wallId)
+                        .session(ownerSession)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lifecycleStatus").value("PUBLISHED"))
+                .andReturn();
+        String shareCode = JsonPath.read(
+                publishResult.getResponse().getContentAsString(),
+                "$.shareCode");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "friend@example.com",
+                                  "password": "winterwish2026",
+                                  "nickname": "朋友"
+                                }
+                                """))
+                .andExpect(status().isOk());
+        MvcResult friendLogin = mockMvc.perform(post("/api/v1/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "friend@example.com",
+                                  "password": "winterwish2026"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession friendSession =
+                (MockHttpSession) friendLogin.getRequest().getSession(false);
+        mockMvc.perform(get("/api/v1/walls/{wallId}", wallId)
+                        .session(friendSession))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/public/walls/{shareCode}/messages", shareCode)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "content": "愿你平安喜乐，万事胜意。",
+                                  "senderName": null,
+                                  "displayMode": "ANONYMOUS"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accepted").value(true))
+                .andExpect(jsonPath("$.messageCount").value(1));
+
+        mockMvc.perform(get("/api/v1/public/walls/{shareCode}", shareCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locked").value(true))
+                .andExpect(jsonPath("$.messageCount").value(1))
+                .andExpect(jsonPath("$.decorations.length()").value(1))
+                .andExpect(jsonPath("$.content").doesNotExist())
+                .andExpect(jsonPath("$.senderName").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId)
+                        .session(ownerSession))
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.code").value("MESSAGE_LOCKED"));
+
+        jdbcTemplate.update(
+                "update message_wall set unlock_at = ? where id = ?",
+                Timestamp.from(Instant.now().minusSeconds(2)),
+                wallId);
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].content").value("愿你平安喜乐，万事胜意。"))
+                .andExpect(jsonPath("$[0].senderName").doesNotExist())
+                .andExpect(jsonPath("$[0].displayMode").value("ANONYMOUS"));
+
+        mockMvc.perform(get("/api/v1/walls/{wallId}/messages", wallId))
+                .andExpect(status().isUnauthorized());
+    }
+}

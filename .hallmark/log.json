@@ -1,0 +1,32 @@
+[
+ {
+  "shape": "public split and app screens",
+  "theme": "Kiln",
+  "axes": "dark/high-contrast-serif/warm",
+  "hero": "split product tree",
+  "nav": "edge-aligned task links",
+  "footer": "letter close",
+  "imagery": "user concept tree as product visual",
+  "photos": [],
+  "entry": "christmas-wish-core-flow",
+  "fingerprint": "dark-serif-warm-split-app",
+  "sections": [
+   "home hero",
+   "three story rows",
+   "close",
+   "auth form",
+   "wall list",
+   "create editor",
+   "public tree",
+   "locked management",
+   "unlocked messages"
+  ],
+  "signature": "message tree with deterministic blessing slots",
+  "waived": [
+   "49"
+  ],
+  "prompt": "Christmas Wish core vertical slice: create, share, leave a blessing, lock, unlock",
+  "date": "2026-12-09",
+  "mode": "build"
+ }
+]

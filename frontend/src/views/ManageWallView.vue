@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AppShell from '../components/AppShell.vue'
+import CountdownTimer from '../components/CountdownTimer.vue'
+import TreeScene from '../components/TreeScene.vue'
+import { ApiError, api, isUnauthorized } from '../lib/api'
+import { formatShanghaiDate } from '../lib/format'
+import type { PrivateMessage, WallDetail } from '../lib/types'
+import { useAuth } from '../stores/auth'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuth()
+const wall = ref<WallDetail | null>(null)
+const messages = ref<PrivateMessage[]>([])
+const state = ref<'loading' | 'locked' | 'unlocked' | 'error'>('loading')
+const error = ref('')
+const actionBusy = ref(false)
+const copyStatus = ref('')
+
+const wallId = computed(() => String(route.params.wallId))
+const shareUrl = computed(() =>
+  wall.value ? new URL(`/tree/${wall.value.shareCode}`, window.location.origin).toString() : '',
+)
+
+async function load() {
+  state.value = 'loading'
+  error.value = ''
+  try {
+    const user = await auth.restore()
+    if (!user) {
+      await router.replace(`/login?redirect=/wall/${wallId.value}`)
+      return
+    }
+    wall.value = await api.wall(wallId.value)
+    if (wall.value.locked) {
+      state.value = 'locked'
+      return
+    }
+    messages.value = await api.ownerMessages(wallId.value)
+    state.value = 'unlocked'
+  } catch (reason) {
+    if (isUnauthorized(reason)) {
+      await router.replace(`/login?redirect=/wall/${wallId.value}`)
+      return
+    }
+    error.value = reason instanceof ApiError ? reason.message : '留言墙暂时没有加载出来。'
+    state.value = 'error'
+  }
+}
+
+async function copyShareLink() {
+  copyStatus.value = ''
+  try {
+    await navigator.clipboard.writeText(shareUrl.value)
+    copyStatus.value = '分享链接已复制。'
+  } catch {
+    copyStatus.value = '复制没有成功，请手动选择链接。'
+  }
+}
+
+async function toggleAccepting() {
+  if (!wall.value) return
+  actionBusy.value = true
+  error.value = ''
+  try {
+    wall.value = await api.setAccepting(wallId.value, !wall.value.acceptingMessages)
+  } catch (reason) {
+    error.value = reason instanceof ApiError ? reason.message : '留言状态没有更新。'
+  } finally {
+    actionBusy.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <AppShell>
+    <main class="section-shell manage-page">
+      <div v-if="state === 'loading'" class="skeleton-stack">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+
+      <div v-else-if="state === 'error'" class="empty-state">
+        <h1>这棵树暂时没有打开</h1>
+        <p>{{ error }}</p>
+        <RouterLink class="button button--quiet" to="/dashboard">回到我的树</RouterLink>
+      </div>
+
+      <template v-else-if="wall">
+        <header class="manage-heading">
+          <div>
+            <h1>{{ wall.title }}</h1>
+            <p v-if="wall.intro">{{ wall.intro }}</p>
+            <p class="status-line">{{ wall.lifecycleStatus === 'PUBLISHED' ? '已分享' : '草稿' }}</p>
+          </div>
+          <RouterLink class="button button--quiet" :to="`/tree/${wall.shareCode}`">
+            打开公开树
+          </RouterLink>
+        </header>
+
+        <div class="manage-grid">
+          <TreeScene
+            :title="wall.title"
+            :message-count="wall.messageCount"
+            :decorations="[]"
+            :locked="wall.locked"
+            compact
+          />
+
+          <section class="manage-summary" aria-labelledby="manage-summary-title">
+            <h2 id="manage-summary-title">收到的祝福</h2>
+            <p class="manage-count">{{ wall.messageCount }}</p>
+            <p v-if="wall.locked">
+              内容会在 {{ formatShanghaiDate(wall.unlockAt) }} 解锁。在此之前，树主也无法查看。
+            </p>
+            <p v-else>祝福已经解锁，可以在下方重新阅读。</p>
+            <CountdownTimer :target="wall.unlockAt" />
+
+            <div class="share-box">
+              <label for="share-link">公开分享链接</label>
+              <div class="inline-control">
+                <input id="share-link" :value="shareUrl" type="text" readonly />
+                <button class="button button--quiet" type="button" @click="copyShareLink">
+                  复制链接
+                </button>
+              </div>
+              <p class="field-help" aria-live="polite">{{ copyStatus }}</p>
+            </div>
+
+            <button
+              class="button button--quiet"
+              type="button"
+              :disabled="actionBusy"
+              style="white-space: nowrap"
+              @click="toggleAccepting"
+            >
+              {{ wall.acceptingMessages ? '关闭留言' : '开启留言' }}
+            </button>
+          </section>
+        </div>
+
+        <section v-if="state === 'locked'" class="locked-panel">
+          <h2>礼物还没有拆开</h2>
+          <p>数量和装饰会实时出现，祝福内容只在解锁后由你看到。</p>
+        </section>
+
+        <section v-else class="message-section" aria-labelledby="messages-title">
+          <div class="section-title-row">
+            <h2 id="messages-title">朋友留下的祝福</h2>
+            <p>{{ messages.length }} 条</p>
+          </div>
+          <div v-if="messages.length === 0" class="empty-state">
+            <h3>还没有收到祝福</h3>
+            <p>把分享链接发出去，第一条祝福就会出现在树上。</p>
+          </div>
+          <ol v-else class="message-list">
+            <li v-for="(message, index) in messages" :key="message.id" class="message-item">
+              <p class="message-item__index">{{ String(index + 1).padStart(2, '0') }}</p>
+              <blockquote>{{ message.content }}</blockquote>
+              <footer>
+                <span>{{ message.senderName || '匿名好友' }}</span>
+                <time :datetime="message.createdAt">{{ formatShanghaiDate(message.createdAt) }}</time>
+              </footer>
+            </li>
+          </ol>
+        </section>
+
+        <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>
+      </template>
+    </main>
+  </AppShell>
+</template>

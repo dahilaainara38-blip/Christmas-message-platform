@@ -1,21 +1,154 @@
+import type {
+  MessageDraft,
+  PlatformStatus,
+  PrivateMessage,
+  PublicWall,
+  SubmitResult,
+  User,
+  WallDetail,
+  WallDraft,
+  WallSummary,
+} from './types'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
-export interface PlatformStatus {
-  name: string
-  version: string
-  phase: string
-  serverTime: string
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details: Record<string, string>
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: Record<string, string> = {},
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.details = details
+  }
 }
 
-export async function getPlatformStatus(signal?: AbortSignal): Promise<PlatformStatus> {
-  const response = await fetch(`${API_BASE_URL}/public/status`, {
+let csrfToken: string | null = null
+let csrfHeader = 'X-XSRF-TOKEN'
+
+async function ensureCsrf(force = false): Promise<string> {
+  if (csrfToken && !force) {
+    return csrfToken
+  }
+
+  const response = await fetch(`${API_BASE_URL}/auth/csrf`, {
+    credentials: 'same-origin',
     headers: { Accept: 'application/json' },
-    signal,
+  })
+  if (!response.ok) {
+    throw new ApiError(response.status, 'CSRF_UNAVAILABLE', '安全校验暂时不可用，请刷新页面。')
+  }
+  const payload = (await response.json()) as { headerName: string; token: string }
+  csrfToken = payload.token
+  csrfHeader = payload.headerName
+  return payload.token
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  body?: unknown
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+  if (method !== 'GET') {
+    headers[csrfHeader] = await ensureCsrf()
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    credentials: 'same-origin',
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
   })
 
   if (!response.ok) {
-    throw new Error(`API returned ${response.status}`)
+    let payload: {
+      code?: string
+      message?: string
+      details?: Record<string, string>
+    } = {}
+    try {
+      payload = await response.json()
+    } catch {
+      // Keep a useful generic error when the server returns no JSON body.
+    }
+    throw new ApiError(
+      response.status,
+      payload.code ?? 'REQUEST_FAILED',
+      payload.message ?? '请求没有成功，请稍后重试。',
+      payload.details,
+    )
   }
 
-  return response.json() as Promise<PlatformStatus>
+  if (response.status === 204) {
+    return undefined as T
+  }
+  return response.json() as Promise<T>
+}
+
+export const api = {
+  status: async (signal?: AbortSignal) => {
+    const response = await fetch(`${API_BASE_URL}/public/status`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal,
+    })
+    if (!response.ok) {
+      throw new ApiError(response.status, 'STATUS_UNAVAILABLE', '服务状态暂时不可用。')
+    }
+    return response.json() as Promise<PlatformStatus>
+  },
+  register: (input: { email: string; password: string; nickname: string }) =>
+    request<User>('/auth/register', { method: 'POST', body: input }),
+  login: async (input: { email: string; password: string }) => {
+    const user = await request<User>('/auth/login', { method: 'POST', body: input })
+    await ensureCsrf(true)
+    return user
+  },
+  logout: async () => {
+    await request<{ loggedOut: boolean }>('/auth/logout', { method: 'POST' })
+    csrfToken = null
+  },
+  me: () => request<User>('/users/me'),
+  myWalls: () => request<WallSummary[]>('/walls/my'),
+  wall: (wallId: string) => request<WallDetail>(`/walls/${encodeURIComponent(wallId)}`),
+  createWall: (input: WallDraft) =>
+    request<WallDetail>('/walls', { method: 'POST', body: input }),
+  publishWall: (wallId: string) =>
+    request<WallDetail>(`/walls/${encodeURIComponent(wallId)}/publish`, { method: 'POST' }),
+  setAccepting: (wallId: string, accepting: boolean) =>
+    request<WallDetail>(`/walls/${encodeURIComponent(wallId)}/accepting-messages`, {
+      method: 'PUT',
+      body: { accepting },
+    }),
+  publicWall: (shareCode: string) =>
+    request<PublicWall>(`/public/walls/${encodeURIComponent(shareCode)}`),
+  submitMessage: (shareCode: string, input: MessageDraft) =>
+    request<SubmitResult>(`/public/walls/${encodeURIComponent(shareCode)}/messages`, {
+      method: 'POST',
+      body: {
+        content: input.content,
+        senderName: input.displayMode === 'NAMED' ? input.senderName : null,
+        displayMode: input.displayMode,
+      },
+    }),
+  ownerMessages: (wallId: string) =>
+    request<PrivateMessage[]>(`/walls/${encodeURIComponent(wallId)}/messages`),
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
 }

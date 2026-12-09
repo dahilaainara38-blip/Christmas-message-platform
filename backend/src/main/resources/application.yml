@@ -53,3 +53,7 @@ info:
   app:
     name: Christmas Wish API
     version: 0.1.0
+
+app:
+  security:
+    message-master-key: ${MESSAGE_ENCRYPTION_KEY:VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=}

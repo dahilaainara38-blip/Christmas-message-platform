@@ -1,157 +1,95 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { getPlatformStatus, type PlatformStatus } from '../lib/api'
-import { formatShanghaiDate } from '../lib/format'
+import { onMounted } from 'vue'
+import AppShell from '../components/AppShell.vue'
+import TreeScene from '../components/TreeScene.vue'
+import { useAuth } from '../stores/auth'
 
-const apiStatus = ref<'checking' | 'online' | 'offline'>('checking')
-const platform = ref<PlatformStatus | null>(null)
-const controller = new AbortController()
+const auth = useAuth()
 
 onMounted(async () => {
   try {
-    platform.value = await getPlatformStatus(controller.signal)
-    apiStatus.value = 'online'
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      apiStatus.value = 'offline'
-    }
+    await auth.restore()
+  } catch {
+    // The landing page does not depend on the session endpoint.
   }
 })
-
-onBeforeUnmount(() => controller.abort())
 </script>
 
 <template>
-  <main class="landing-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Christmas Wish 首页">
-        <span class="brand-mark" aria-hidden="true">✦</span>
-        <span>Christmas Wish</span>
-      </a>
-      <nav aria-label="主导航">
-        <a href="#plan">开发方案</a>
-        <a href="#status">项目状态</a>
-        <span class="preview-badge">Engineering preview</span>
-      </nav>
-    </header>
-
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">A WISH WORTH WAITING FOR</p>
-        <h1>把没来得及说的话，<br /><em>留给圣诞节。</em></h1>
-        <p class="lede">
-          为重要的人种下一棵冬夜圣诞树。让朋友的祝福成为树上的光，
-          在约定的那一天，一起拆开这份等待。
+  <AppShell>
+    <section class="home-hero">
+      <div class="home-hero__copy">
+        <h1>把祝福留给圣诞节</h1>
+        <p class="lead">
+          种下一棵属于你们的树，让朋友把想说的话悄悄挂上去。
         </p>
-        <div class="hero-actions">
-          <a class="primary-action" href="#plan">查看工程基线 <span>→</span></a>
-          <a class="quiet-action" href="#status">当前状态</a>
-        </div>
-        <dl class="hero-facts">
-          <div>
-            <dt>01</dt>
-            <dd>创建专属圣诞树</dd>
-          </div>
-          <div>
-            <dt>02</dt>
-            <dd>邀请朋友留下祝福</dd>
-          </div>
-          <div>
-            <dt>03</dt>
-            <dd>圣诞夜统一拆封</dd>
-          </div>
-        </dl>
-      </div>
-
-      <div class="hero-art" aria-hidden="true">
-        <div class="moon"></div>
-        <div class="snow snow-one"></div>
-        <div class="snow snow-two"></div>
-        <div class="snow snow-three"></div>
-        <div class="tree">
-          <div class="tree-star">✦</div>
-          <div class="tree-layer tree-layer-one"></div>
-          <div class="tree-layer tree-layer-two"></div>
-          <div class="tree-layer tree-layer-three"></div>
-          <div class="ornament ornament-one"></div>
-          <div class="ornament ornament-two"></div>
-          <div class="ornament ornament-three"></div>
-          <div class="ornament ornament-four"></div>
-          <div class="tree-trunk"></div>
-        </div>
-        <div class="snowfield"></div>
-        <div class="gift gift-one"></div>
-        <div class="gift gift-two"></div>
-      </div>
-    </section>
-
-    <section id="plan" class="content-section">
-      <div class="section-heading">
-        <p class="eyebrow">DELIVERY BASELINE</p>
-        <h2>先把产品规则做对，再把体验做美。</h2>
-        <p>
-          仓库已按模块化单体完成初始化。第一阶段的每一步都以可运行闭环、权限边界和自动化验证为完成标准。
-        </p>
-      </div>
-
-      <div class="capability-grid">
-        <article class="capability-card">
-          <span class="card-index">01</span>
-          <h3>体验与技术同构</h3>
-          <p>树体、背景与动态装饰分层渲染，逻辑槽位不依赖屏幕像素，支持后续增密与换主题。</p>
-        </article>
-        <article class="capability-card">
-          <span class="card-index">02</span>
-          <h3>隐私由服务端保证</h3>
-          <p>解锁前使用独立响应 DTO；公开分享链接无法换取管理权限，不依赖前端隐藏内容。</p>
-        </article>
-        <article class="capability-card">
-          <span class="card-index">03</span>
-          <h3>可扩展但不过度拆分</h3>
-          <p>模板注册表预留节日扩展能力，核心业务保持在一个可事务化的模块化单体中。</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="status" class="status-panel">
-      <div>
-        <p class="eyebrow">FOUNDATION STATUS</p>
-        <h2>工程地基已经点亮</h2>
-        <p>当前是初始化版本，核心业务将沿“垂直闭环 → 视觉主题 → 分享运营 → 生产加固”推进。</p>
-      </div>
-      <div class="status-stack">
-        <div class="status-row">
-          <span>Frontend</span>
-          <strong class="state-ready">Ready · Vue 3</strong>
-        </div>
-        <div class="status-row">
-          <span>Backend</span>
-          <strong
-            :class="{
-              'state-ready': apiStatus === 'online',
-              'state-offline': apiStatus === 'offline',
-            }"
+        <div class="action-row">
+          <RouterLink
+            class="button button--primary"
+            :to="auth.user.value ? '/create' : '/register'"
           >
-            <template v-if="apiStatus === 'checking'">Checking · Spring Boot</template>
-            <template v-else-if="apiStatus === 'online'">
-              Online · v{{ platform?.version }}
-            </template>
-            <template v-else>Offline · start backend</template>
-          </strong>
+            {{ auth.user.value ? '创建一棵圣诞树' : '开始一棵圣诞树' }}
+          </RouterLink>
+          <RouterLink v-if="!auth.user.value" class="button button--quiet" to="/login">
+            已有账户，去登录
+          </RouterLink>
+          <RouterLink v-else class="button button--quiet" to="/dashboard">
+            查看我的树
+          </RouterLink>
         </div>
-        <div class="status-row">
-          <span>Database</span>
-          <strong>Baseline · MySQL + Flyway</strong>
-        </div>
-        <p v-if="platform" class="server-time">
-          服务端时间 · {{ formatShanghaiDate(platform.serverTime) }}
-        </p>
+      </div>
+
+      <div class="home-hero__visual">
+        <TreeScene
+          title="冬夜森林"
+          :message-count="0"
+          :decorations="[]"
+          :locked="true"
+        />
       </div>
     </section>
 
-    <footer>
-      <span>Christmas Wish · 2026</span>
-      <span>把期待做成一份可以打开的礼物。</span>
-    </footer>
-  </main>
+    <section class="home-story section-shell" aria-labelledby="home-story-title">
+      <div class="story-heading">
+        <h2 id="home-story-title">一棵树，装下一群人的话</h2>
+        <p>从分享链接到圣诞夜拆封，每一次参与都有回应。</p>
+      </div>
+
+      <ol class="story-steps">
+        <li>
+          <span class="step-number" aria-hidden="true">1</span>
+          <div>
+            <h3>给她一棵树</h3>
+            <p>写下名字与一句邀请，选好解锁的那一天。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number" aria-hidden="true">2</span>
+          <div>
+            <h3>让朋友留下祝福</h3>
+            <p>朋友无需注册，匿名或署名，把话挂成树上的光。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number" aria-hidden="true">3</span>
+          <div>
+            <h3>等到可以打开的那天</h3>
+            <p>在此之前只有数量与装饰，内容一直锁在树里。</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="home-close">
+      <div class="home-close__inner">
+        <h2>有些话，值得等一等。</h2>
+        <RouterLink
+          class="button button--primary"
+          :to="auth.user.value ? '/create' : '/register'"
+        >
+          开始创建
+        </RouterLink>
+      </div>
+    </section>
+  </AppShell>
 </template>

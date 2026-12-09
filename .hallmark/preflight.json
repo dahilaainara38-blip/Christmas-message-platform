@@ -1,0 +1,21 @@
+{
+  "scanned": "2026-12-09",
+  "findings": {
+    "fonts": "Existing project uses Avenir Next/PingFang body and Georgia-style display; Hallmark run introduces Boska and Geist through tokens.css",
+    "palette": "Existing forest/gold concept tokens in frontend/src/style.css; this run introduces the Kiln dark/high-contrast-serif/warm token system",
+    "motion": "CSS transitions and one skeleton animation; no motion library in frontend/package.json",
+    "spacing": "Hallmark shared 2px-to-144px scale in frontend/src/hallmark/tokens.css",
+    "framework": "Vue 3 + TypeScript + Vite, Vue Router, Vitest"
+  },
+  "preserve": [
+    "Existing route map and product content",
+    "Vue 3, TypeScript, Vite, router and test setup",
+    "User-supplied Christmas tree concept image as the product visual"
+  ],
+  "introduce": [
+    "Kiln theme tokens and app-shell discipline",
+    "Complete authentication, creation, public tree, management and unlock surfaces",
+    "Loading, empty, error, locked, unlocked, closed, submitting and success states",
+    "Tree scene with deterministic decoration slots"
+  ]
+}

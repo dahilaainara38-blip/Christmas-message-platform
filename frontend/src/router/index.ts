@@ -9,6 +9,36 @@ export const router = createRouter({
       component: () => import('../views/HomeView.vue'),
     },
     {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+    },
+    {
+      path: '/register',
+      name: 'register',
+      component: () => import('../views/RegisterView.vue'),
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: () => import('../views/DashboardView.vue'),
+    },
+    {
+      path: '/create',
+      name: 'create-wall',
+      component: () => import('../views/CreateWallView.vue'),
+    },
+    {
+      path: '/wall/:wallId',
+      name: 'manage-wall',
+      component: () => import('../views/ManageWallView.vue'),
+    },
+    {
+      path: '/tree/:shareCode',
+      name: 'public-tree',
+      component: () => import('../views/PublicTreeView.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('../views/NotFoundView.vue'),
