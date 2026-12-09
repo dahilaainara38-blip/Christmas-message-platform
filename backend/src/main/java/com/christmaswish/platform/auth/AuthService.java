@@ -28,7 +28,8 @@ public class AuthService {
         return userRepository.save(new AppUser(
                 normalizedEmail,
                 passwordEncoder.encode(password),
-                nickname.trim()));
+                nickname.trim(),
+                "USER"));
     }
 
     @Transactional
@@ -46,4 +47,5 @@ public class AuthService {
                         "AUTHENTICATION_REQUIRED",
                         "请先登录。"));
     }
+
 }

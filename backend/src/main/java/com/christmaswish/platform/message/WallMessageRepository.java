@@ -10,4 +10,6 @@ public interface WallMessageRepository extends JpaRepository<WallMessage, String
     List<WallMessage> findByWallIdAndModerationStatusAndDeletedAtIsNullOrderByCreatedAtAsc(
             String wallId,
             String moderationStatus);
+
+    List<WallMessage> findByModerationStatusOrderByCreatedAtAsc(String moderationStatus);
 }

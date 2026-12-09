@@ -93,6 +93,8 @@ frontend/src/
 | `user` | 当前用户资料接口 |
 | `wall` | 留言墙创建、发布、所有者权限和解锁状态 |
 | `message` | 留言提交、加密、解密和装饰分配 |
+| `moderation` | 规则审核、隔离状态和审核配置 |
+| `admin` | 管理员队列、审核决定和审计日志 |
 | `festival` | 圣诞节日目录 |
 | `theme` | 主题模板和默认配置 |
 | `common` | 请求 ID、异常响应、ID 和分享码生成 |
@@ -121,8 +123,10 @@ frontend/src/
 3. 访客提交匿名或署名留言；
 4. 后端校验墙状态、容量和字段；
 5. 正文和可选昵称分别使用 AES-GCM 加密；
-6. 创建留言与固定逻辑槽位装饰；
-7. 公开接口仅刷新留言数量和装饰。
+6. 规则审核判断留言风险；
+7. 低风险留言通过并分配固定逻辑槽位装饰；
+8. 高风险留言进入 `QUARANTINED`，不计数、不挂树；
+9. 管理员批准后重新分配装饰，拒绝后保持不可见。
 
 ### 4.3 解锁阅读
 
@@ -189,7 +193,15 @@ Flyway 基线包含：
 - [MessageCryptoService.java](../backend/src/main/java/com/christmaswish/platform/message/MessageCryptoService.java)
 - [WallMessage.java](../backend/src/main/java/com/christmaswish/platform/message/WallMessage.java)
 
-### 6.4 当前安全限制
+### 6.4 内容审核
+
+当前规则审核包括可配置敏感词、两个及以上链接、连续重复字符。新留言先以 `PENDING` 保存，再转为 `APPROVED` 或 `QUARANTINED`。
+
+隔离留言不会进入公开数量、公开装饰层或墙主人阅读列表。管理员批准后，状态变为 `APPROVED`，创建稳定装饰槽位，公开树同步增加，并写入 `audit_log`。管理员拒绝后状态变为 `REJECTED`，同样写入审计日志。
+
+管理员角色不会由公开注册自动获得。配置邮箱对应的账户必须先存在，服务器启动时才执行角色提升。
+
+### 6.5 当前安全限制
 
 开发密钥只存在于 `application-local.yml`。默认与生产配置要求显式设置 `MESSAGE_ENCRYPTION_KEY`，缺失时应用在启动阶段失败。已验证无密钥的 `prod` profile 无法启动。
 
@@ -200,7 +212,7 @@ Flyway 基线包含：
 - 留言：同一客户端与同一棵树 1 分钟 5 次、每天 30 次；
 - Redis 限流服务不可用时 fail-closed，返回 503。
 
-401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前仍缺少验证码、内容审核和运营后台。
+401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前仍缺少验证码，规则审核也尚未替换为可扩展的审核服务。
 
 ## 7. API 清单
 
@@ -221,6 +233,9 @@ Flyway 基线包含：
 | GET | `/api/v1/public/walls/{shareCode}` | 公开 | 公开树概要 |
 | POST | `/api/v1/public/walls/{shareCode}/messages` | 公开 | 提交留言 |
 | GET | `/api/v1/walls/{id}/messages` | 墙主人且已解锁 | 阅读留言 |
+| GET | `/api/v1/admin/messages/quarantine` | 管理员 | 隔离留言队列 |
+| POST | `/api/v1/admin/messages/{id}/approve` | 管理员 | 批准并挂树 |
+| POST | `/api/v1/admin/messages/{id}/reject` | 管理员 | 拒绝留言 |
 
 错误响应统一包含 `code`、`message`、`requestId` 和可选 `details`。
 
@@ -256,7 +271,7 @@ Hallmark 最终扫描：
 
 ### 自动化
 
-- 后端 6 个测试通过；
+- 后端 7 个测试通过；
 - 前端 2 个单元测试通过；
 - TypeScript 构建通过；
 - Vite 生产构建通过；
@@ -274,6 +289,11 @@ Hallmark 最终扫描：
 - 未登录用户不能读取私有留言。
 - 连续第 11 次错误登录和第 6 次同一棵树留言触发 429；
 - 未登录和 CSRF 失败返回结构化 JSON。
+- 隔离留言在批准前不计数、不挂树；
+- 管理员批准后公开树数量增加；
+- 管理员拒绝后留言保持不可见；
+- 非管理员不能访问审核队列；
+- 批准和拒绝操作写入审计日志。
 
 ### 真实环境
 
@@ -290,6 +310,13 @@ Hallmark 最终扫描：
 
 ```text
 10 次 401 → 第 11 次 429 RATE_LIMITED
+```
+
+真实 MySQL/Redis 审核闭环：
+
+```text
+高风险留言 → 公开数量不变 → 管理员队列可见
+→ 管理员批准 → 数量 + 1、装饰 + 1
 ```
 
 ## 10. 本地运行

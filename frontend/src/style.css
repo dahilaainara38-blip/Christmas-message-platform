@@ -888,6 +888,50 @@ button {
   min-height: calc(100svh - 260px);
 }
 
+.review-list {
+  padding: 0;
+  margin: var(--space-xl) 0 0;
+  list-style: none;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.review-item {
+  display: grid;
+  gap: var(--space-lg);
+  padding-block: var(--space-xl);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.review-item__heading,
+.review-actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.review-item__heading h2 {
+  font-size: var(--text-xl);
+}
+
+.review-item__heading p {
+  margin-top: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.review-item blockquote {
+  max-width: 65ch;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.4;
+}
+
+.review-reason {
+  color: var(--color-error) !important;
+}
+
 .public-tree-copy h1 {
   max-width: 9ch;
   font-size: clamp(3rem, 6vw, 6rem);
@@ -1156,5 +1200,15 @@ button {
   .countdown {
     flex-wrap: wrap;
     gap: var(--space-sm) var(--space-md);
+  }
+
+  .review-item__heading,
+  .review-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .review-actions .button {
+    width: 100%;
   }
 }

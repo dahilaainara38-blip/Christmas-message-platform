@@ -57,3 +57,11 @@ info:
 app:
   security:
     message-master-key: ${MESSAGE_ENCRYPTION_KEY}
+    admin-emails: ${ADMIN_EMAILS:}
+  moderation:
+    blocked-terms:
+      - 代开发票
+      - 博彩
+      - 加微信
+      - 免费领取
+      - 点击链接

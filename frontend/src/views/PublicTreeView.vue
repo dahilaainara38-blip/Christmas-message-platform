@@ -62,7 +62,9 @@ async function submitMessage() {
     content.value = ''
     senderName.value = ''
     displayMode.value = 'ANONYMOUS'
-    submitSuccess.value = `祝福已经挂上树，现在是第 ${result.messageCount} 份。`
+    submitSuccess.value = result.decoration
+      ? `祝福已经挂上树，现在是第 ${result.messageCount} 份。`
+      : '祝福已提交，正在等待内容确认。'
     closeComposer()
     await load()
   } catch (reason) {

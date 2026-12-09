@@ -1,6 +1,7 @@
 package com.christmaswish.platform.auth;
 
 import java.util.List;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -23,7 +24,7 @@ public class PlatformUserDetailsService implements UserDetailsService {
 
         return User.withUsername(user.getEmail())
                 .password(user.getPasswordHash())
-                .authorities(List.of())
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))
                 .disabled(!"ACTIVE".equals(user.getStatus()))
                 .build();
     }

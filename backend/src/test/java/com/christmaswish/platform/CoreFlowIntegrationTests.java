@@ -42,6 +42,7 @@ class CoreFlowIntegrationTests {
         jdbcTemplate.update("delete from wall_message");
         jdbcTemplate.update("delete from wall_theme");
         jdbcTemplate.update("delete from message_wall");
+        jdbcTemplate.update("delete from audit_log");
         jdbcTemplate.update("delete from theme_template");
         jdbcTemplate.update("delete from festival");
         jdbcTemplate.update("delete from app_user");

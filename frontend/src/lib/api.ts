@@ -3,6 +3,7 @@ import type {
   PlatformStatus,
   PrivateMessage,
   PublicWall,
+  QuarantinedMessage,
   SubmitResult,
   User,
   WallDetail,
@@ -147,6 +148,18 @@ export const api = {
     }),
   ownerMessages: (wallId: string) =>
     request<PrivateMessage[]>(`/walls/${encodeURIComponent(wallId)}/messages`),
+  quarantineQueue: () =>
+    request<QuarantinedMessage[]>('/admin/messages/quarantine'),
+  approveMessage: (messageId: string, reason: string) =>
+    request<QuarantinedMessage>(
+      `/admin/messages/${encodeURIComponent(messageId)}/approve`,
+      { method: 'POST', body: { reason } },
+    ),
+  rejectMessage: (messageId: string, reason: string) =>
+    request<QuarantinedMessage>(
+      `/admin/messages/${encodeURIComponent(messageId)}/reject`,
+      { method: 'POST', body: { reason } },
+    ),
 }
 
 export function isUnauthorized(error: unknown): boolean {

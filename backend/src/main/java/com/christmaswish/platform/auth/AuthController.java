@@ -106,13 +106,19 @@ public class AuthController {
             @NotBlank String password) {
     }
 
-    public record UserResponse(String id, String email, String nickname, Instant createdAt) {
+    public record UserResponse(
+            String id,
+            String email,
+            String nickname,
+            String role,
+            Instant createdAt) {
 
         public static UserResponse from(AppUser user) {
             return new UserResponse(
                     user.getId(),
                     user.getEmail(),
                     user.getNickname(),
+                    user.getRole(),
                     user.getCreatedAt());
         }
     }

@@ -102,6 +102,17 @@ public class WallMessage {
 
     public void approve() {
         moderationStatus = "APPROVED";
+        moderationReasonCode = null;
+    }
+
+    public void quarantine(String reasonCode) {
+        moderationStatus = "QUARANTINED";
+        moderationReasonCode = reasonCode;
+    }
+
+    public void reject(String reasonCode) {
+        moderationStatus = "REJECTED";
+        moderationReasonCode = reasonCode;
     }
 
     public String getId() {
@@ -134,6 +145,10 @@ public class WallMessage {
 
     public String getModerationStatus() {
         return moderationStatus;
+    }
+
+    public String getModerationReasonCode() {
+        return moderationReasonCode;
     }
 
     public Instant getCreatedAt() {

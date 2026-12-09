@@ -9,6 +9,7 @@ export interface User {
   id: string
   email: string
   nickname: string
+  role: 'USER' | 'ADMIN'
   createdAt: string
 }
 
@@ -60,7 +61,7 @@ export interface PrivateMessage {
 export interface SubmitResult {
   accepted: boolean
   messageCount: number
-  decoration: Decoration
+  decoration?: Decoration
 }
 
 export interface WallDraft {
@@ -74,4 +75,17 @@ export interface MessageDraft {
   content: string
   senderName: string
   displayMode: 'NAMED' | 'ANONYMOUS'
+}
+
+export interface QuarantinedMessage {
+  id: string
+  wallId: string
+  shareCode: string
+  wallTitle: string
+  content: string
+  senderName: string | null
+  displayMode: 'NAMED' | 'ANONYMOUS'
+  moderationStatus: 'QUARANTINED' | 'APPROVED' | 'REJECTED'
+  reasonCode: string | null
+  createdAt: string
 }

@@ -31,6 +31,9 @@ public class AppUser {
     @Column(nullable = false, length = 24)
     private String status;
 
+    @Column(nullable = false, length = 24)
+    private String role;
+
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
@@ -52,11 +55,12 @@ public class AppUser {
     protected AppUser() {
     }
 
-    public AppUser(String email, String passwordHash, String nickname) {
+    public AppUser(String email, String passwordHash, String nickname, String role) {
         this.email = email;
         this.passwordHash = passwordHash;
         this.nickname = nickname;
         this.status = "ACTIVE";
+        this.role = role;
     }
 
     @PrePersist
@@ -93,6 +97,15 @@ public class AppUser {
 
     public String getStatus() {
         return status;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void promoteToAdmin() {
+        role = "ADMIN";
+        updatedAt = Instant.now();
     }
 
     public Instant getLastLoginAt() {

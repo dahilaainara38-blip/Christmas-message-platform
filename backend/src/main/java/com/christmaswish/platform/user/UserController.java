@@ -25,9 +25,15 @@ public class UserController {
                 user.getId(),
                 user.getEmail(),
                 user.getNickname(),
+                user.getRole(),
                 user.getCreatedAt());
     }
 
-    public record CurrentUser(String id, String email, String nickname, Instant createdAt) {
+    public record CurrentUser(
+            String id,
+            String email,
+            String nickname,
+            String role,
+            Instant createdAt) {
     }
 }

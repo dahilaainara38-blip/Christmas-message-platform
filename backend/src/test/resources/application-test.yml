@@ -25,3 +25,6 @@ management:
 app:
   security:
     message-master-key: VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=
+    admin-emails: admin@example.com
+  moderation:
+    blocked-terms: 违规示例,blocked phrase

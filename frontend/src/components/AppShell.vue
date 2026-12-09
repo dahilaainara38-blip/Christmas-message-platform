@@ -54,6 +54,13 @@ async function signOut() {
         <RouterLink to="/" @click="menuOpen = false">首页</RouterLink>
         <template v-if="auth.user.value">
           <RouterLink to="/dashboard" @click="menuOpen = false">我的树</RouterLink>
+          <RouterLink
+            v-if="auth.user.value.role === 'ADMIN'"
+            to="/admin"
+            @click="menuOpen = false"
+          >
+            内容审核
+          </RouterLink>
           <RouterLink class="nav-primary" to="/create" @click="menuOpen = false">
             创建圣诞树
           </RouterLink>

@@ -38,9 +38,14 @@ PUT /api/v1/walls/{wallId}/accepting-messages
 GET /api/v1/public/walls/{shareCode}
 POST /api/v1/public/walls/{shareCode}/messages
 GET /api/v1/walls/{wallId}/messages
+GET /api/v1/admin/messages/quarantine
+POST /api/v1/admin/messages/{messageId}/approve
+POST /api/v1/admin/messages/{messageId}/reject
 ```
 
 公开写接口具备 Redis 分级限流。超过限制时返回 `429 RATE_LIMITED` 和 `Retry-After`。
+
+管理员账户必须先正常注册，再通过 `ADMIN_EMAILS` 配置并在服务启动时提升。公开注册不会直接授予管理员权限。
 
 ## 测试
 

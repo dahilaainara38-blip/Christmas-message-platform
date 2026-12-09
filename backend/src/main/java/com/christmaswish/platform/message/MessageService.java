@@ -1,6 +1,8 @@
 package com.christmaswish.platform.message;
 
 import com.christmaswish.platform.common.api.ApiException;
+import com.christmaswish.platform.moderation.ModerationOutcome;
+import com.christmaswish.platform.moderation.ModerationService;
 import com.christmaswish.platform.wall.MessageWall;
 import com.christmaswish.platform.wall.WallService;
 import java.time.Clock;
@@ -13,27 +15,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MessageService {
 
-    private static final List<String> DECORATION_KINDS =
-            List.of("bauble", "bell", "gift", "letter");
-    private static final List<String> DECORATION_VARIANTS =
-            List.of("champagne", "berry", "pine", "cream");
-
     private final WallService wallService;
     private final WallMessageRepository messageRepository;
-    private final WallDecorationRepository decorationRepository;
+    private final DecorationAllocator decorationAllocator;
     private final MessageCryptoService cryptoService;
+    private final ModerationService moderationService;
     private final Clock clock;
 
     public MessageService(
             WallService wallService,
             WallMessageRepository messageRepository,
-            WallDecorationRepository decorationRepository,
+            DecorationAllocator decorationAllocator,
             MessageCryptoService cryptoService,
+            ModerationService moderationService,
             Clock clock) {
         this.wallService = wallService;
         this.messageRepository = messageRepository;
-        this.decorationRepository = decorationRepository;
+        this.decorationAllocator = decorationAllocator;
         this.cryptoService = cryptoService;
+        this.moderationService = moderationService;
         this.clock = clock;
     }
 
@@ -79,25 +79,28 @@ public class MessageService {
                 displayMode,
                 encryptedName == null ? null : encryptedName.ciphertext(),
                 encryptedName == null ? null : encryptedName.nonce()));
-        message.approve();
-        messageRepository.save(message);
 
-        int decorationIndex = (int) count + 1;
-        WallDecoration decoration = decorationRepository.save(new WallDecoration(
-                wall.getId(),
-                message.getId(),
-                DECORATION_KINDS.get((decorationIndex - 1) % DECORATION_KINDS.size()),
-                DECORATION_VARIANTS.get((decorationIndex - 1) % DECORATION_VARIANTS.size()),
-                "tree-%03d".formatted(decorationIndex),
-                decorationIndex));
+        ModerationOutcome outcome = moderationService.review(content);
+        DecorationReceipt decorationReceipt = null;
+        if (outcome.approved()) {
+            message.approve();
+            messageRepository.save(message);
+            WallDecoration decoration = decorationAllocator.allocate(message);
+            decorationReceipt = new DecorationReceipt(
+                    decoration.getSlotKey(),
+                    decoration.getDecorationKind(),
+                    decoration.getVisualVariant());
+        } else {
+            message.quarantine(outcome.reasonCode());
+            messageRepository.save(message);
+        }
 
         return new SubmitResult(
                 true,
-                count + 1,
-                new DecorationReceipt(
-                        decoration.getSlotKey(),
-                        decoration.getDecorationKind(),
-                        decoration.getVisualVariant()));
+                messageRepository.countByWallIdAndModerationStatusAndDeletedAtIsNull(
+                        wall.getId(),
+                        "APPROVED"),
+                decorationReceipt);
     }
 
     @Transactional(readOnly = true)
