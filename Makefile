@@ -1,4 +1,4 @@
-.PHONY: help infra-up infra-down backend-test frontend-test frontend-build verify
+.PHONY: help infra-up infra-down backend-test frontend-test frontend-build e2e-test verify
 
 help:
 	@printf '%s\n' \
@@ -7,6 +7,7 @@ help:
 		'make backend-test  运行后端测试' \
 		'make frontend-test 运行前端测试' \
 		'make frontend-build 构建前端' \
+		'make e2e-test     运行 Playwright 端到端测试' \
 		'make verify        执行当前全部检查'
 
 infra-up:
@@ -23,5 +24,8 @@ frontend-test:
 
 frontend-build:
 	cd frontend && npm run build
+
+e2e-test:
+	cd frontend && npm run test:e2e
 
 verify: backend-test frontend-test frontend-build

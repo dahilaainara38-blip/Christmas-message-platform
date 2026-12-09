@@ -99,6 +99,8 @@
 - Flyway 数据库迁移；
 - 后端 H2 集成测试；
 - 前端 Vitest、TypeScript 构建；
+- Playwright 真实 MySQL、Redis、Spring Boot 和 Vite 端到端测试；
+- GitHub Actions 中的独立 E2E Job、失败 Trace 和截图制品；
 - GitHub Actions；
 - Hallmark Kiln 视觉系统与扫描记录。
 - 生产 profile 缺少加密密钥时拒绝启动。
@@ -109,5 +111,4 @@
 - 邮箱验证和密码找回；
 - 正式分层树体、背景、灯光和装饰美术素材；
 - 基于分层素材的多主题渲染；
-- Playwright 自动化端到端测试；
 - 生产可观测性和备份演练。

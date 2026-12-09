@@ -41,3 +41,70 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw -B test
+
+  e2e:
+    name: Browser end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: christmas_wish
+          MYSQL_USER: christmas
+          MYSQL_PASSWORD: christmas_dev
+          MYSQL_ROOT_PASSWORD: root_dev_only
+          TZ: Asia/Shanghai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -proot_dev_only --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    env:
+      CI: "true"
+      E2E_DB_URL: jdbc:mysql://127.0.0.1:3306/christmas_wish?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+      E2E_DB_USERNAME: christmas
+      E2E_DB_PASSWORD: christmas_dev
+      E2E_REDIS_HOST: 127.0.0.1
+      E2E_REDIS_PORT: 6379
+      MESSAGE_ENCRYPTION_KEY: VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Verify browser
+        run: google-chrome --version
+      - run: npm ci
+      - run: npm run test:e2e
+      - name: Upload Playwright artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7

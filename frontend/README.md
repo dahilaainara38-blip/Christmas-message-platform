@@ -13,3 +13,13 @@ npm run dev
 npm run test
 npm run build
 ```
+
+端到端测试需要根目录 MySQL 和 Redis 已启动：
+
+```bash
+cd .. && docker compose up -d mysql redis
+cd frontend
+npm run test:e2e
+```
+
+Playwright 会自动启动后端和 Vite。失败时会保留 Trace、截图和 HTML 报告。

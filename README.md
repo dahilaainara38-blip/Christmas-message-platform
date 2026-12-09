@@ -74,6 +74,15 @@ curl http://localhost:8080/api/v1/public/status
 curl http://localhost:8080/actuator/health
 ```
 
+完整浏览器回归需要先启动 MySQL 和 Redis：
+
+```bash
+make infra-up
+make e2e-test
+```
+
+Playwright 会自动启动 Spring Boot 和 Vite，并验证注册、创建、分享、匿名留言、主题保存、锁定、解锁、逐封阅读、删除和 375px 响应式布局。
+
 ## 已实现的核心流程
 
 - 邮箱注册、密码登录、服务端 Session 和退出；
@@ -96,6 +105,7 @@ curl http://localhost:8080/actuator/health
 - 圣诞树升级为六层渲染：背景、树体、灯光、祝福装饰、前景落雪和树顶；
 - 分层资产支持 AVIF、WebP 与 PNG 降级，已接入所有者提供的高分辨率主树和冬夜背景；
 - 拆封时播放可中断的灯串点亮序列；
+- Playwright 端到端测试覆盖完整礼物闭环并接入 GitHub Actions；
 - 首页、登录、注册、个人中心、创建、公开树、管理页和拆封页均已接入真实接口。
 
 ## 开发文档

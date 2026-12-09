@@ -1,10 +1,10 @@
 # Christmas Wish 技术报告
 
-版本：1.4
+版本：1.5
 
 日期：2026-12-09
 
-对应版本：`v0.7.0-dev`
+对应版本：`v0.8.0-dev`
 
 ## 1. 项目概述
 
@@ -33,7 +33,7 @@ Christmas Wish 是一个以圣诞树留言墙为首发形态的节日主题留�
 | 持久化 | Spring Data JPA、MySQL 8.4 | 用户、留言墙、留言和装饰数据 |
 | 数据迁移 | Flyway | 数据库结构版本管理 |
 | 加密 | AES-GCM | 留言正文和署名密文 |
-| 测试 | JUnit 5、MockMvc、H2、Vitest | 集成测试、限流测试和前端单元测试 |
+| 测试 | JUnit 5、MockMvc、H2、Vitest、Playwright | 集成测试、单元测试和真实浏览器闭环 |
 | 视觉检查 | Hallmark、Puppeteer Core | 响应式渲染和设计门禁 |
 | 本地环境 | Docker Compose | MySQL 与 Redis |
 
@@ -80,6 +80,9 @@ frontend/src/
 ├── themes/christmas-tree/
 │   ├── manifest.ts
 │   └── layers/
+├── tests/e2e/
+│   ├── christmas-wish.spec.ts
+│   └── support/api.ts
 ├── hallmark/
 │   ├── tokens.css
 │   └── base.css
@@ -381,6 +384,7 @@ Hallmark 最终扫描：
 
 - 后端 9 个测试通过；
 - 前端 7 个单元测试通过；
+- Playwright 2 个真实数据库端到端流程通过；
 - TypeScript 构建通过；
 - Vite 生产构建通过；
 - `npm audit` 为 0 个漏洞。
@@ -421,6 +425,9 @@ Hallmark 最终扫描：
 - 四个后处理图层均提供 AVIF、WebP 和 PNG；
 - Chrome 实际加载 AVIF，树体保留 PNG；
 - 减少动态效果时图层动画缩短至 `0.01ms`。
+- E2E 自动验证服务端阅读进度、删除后公开数量和装饰同步；
+- E2E 在 375px 视口下断言没有横向溢出；
+- GitHub Actions 使用独立 MySQL、Redis、Spring Boot 和 Vite 运行 E2E。
 
 ### 真实环境
 
@@ -458,6 +465,14 @@ Hallmark 最终扫描：
 → 第一封祝福出现 → 375px 无横向溢出
 ```
 
+Playwright 自动化闭环：
+
+```text
+UI 注册登录 → 主题创建 → 分享海报 → 匿名留言
+→ 锁定管理 → 主题修改 → 到期解锁 → 逐封阅读
+→ 刷新保留进度 → 删除 → 服务端数量与装饰同步
+```
+
 真实 Redis 限流验证结果为：
 
 ```text
@@ -486,4 +501,4 @@ Hallmark 最终扫描：
 
 当前版本已经证明完整礼物闭环成立：留言可以安全地收集和分享，在解锁前内容不会经 API 泄露，到期后只有墙主人可以逐封拆阅、保留进度和管理内容；所有者可以通过受模板约束的主题配置形成自己的视觉版本，高分辨率主树和分层背景已经接入稳定替换边界。
 
-当前版本适合内部测试与小范围邀请测试，仍不应直接公开运营。上线前需要完成正式验证码供应商、模型审核、邮箱验证与密码找回、对象存储、素材商用授权确认、生产可观测性和纳入 CI 的完整 E2E。
+当前版本适合内部测试与小范围邀请测试，仍不应直接公开运营。上线前需要完成正式验证码供应商、模型审核、邮箱验证与密码找回、对象存储、素材商用授权确认和生产可观测性。
