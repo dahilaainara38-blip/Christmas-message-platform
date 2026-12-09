@@ -1,6 +1,6 @@
 package com.christmaswish.platform.common.config;
 
-import jakarta.servlet.http.HttpServletResponse;
+import com.christmaswish.platform.common.web.JsonErrorWriter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +14,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.InvalidCsrfTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -43,7 +45,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain apiSecurity(
             HttpSecurity http,
-            SecurityContextRepository securityContextRepository) throws Exception {
+            SecurityContextRepository securityContextRepository,
+            JsonErrorWriter errorWriter) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookiePath("/");
 
@@ -65,7 +68,23 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) ->
-                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED)));
+                                errorWriter.write(
+                                        request,
+                                        response,
+                                        401,
+                                        "AUTHENTICATION_REQUIRED",
+                                        "请先登录。"))
+                        .accessDeniedHandler((request, response, exception) -> {
+                            boolean csrfFailure =
+                                    exception instanceof InvalidCsrfTokenException
+                                            || exception instanceof MissingCsrfTokenException;
+                            errorWriter.write(
+                                    request,
+                                    response,
+                                    403,
+                                    csrfFailure ? "CSRF_INVALID" : "ACCESS_DENIED",
+                                    csrfFailure ? "安全校验已失效，请刷新页面后重试。" : "没有权限执行此操作。");
+                        }));
         return http.build();
     }
 }

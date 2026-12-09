@@ -14,8 +14,10 @@ Christmas Wish 的 Spring Boot 后端。当前代码是模块化单体的工程�
 先根据根目录 README 启动 MySQL 和 Redis，然后执行：
 
 ```bash
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
+
+`local` profile 提供仅供开发的加密默认值。生产环境必须显式设置 `MESSAGE_ENCRYPTION_KEY`，否则应用拒绝启动。
 
 可用端点：
 
@@ -37,6 +39,8 @@ GET /api/v1/public/walls/{shareCode}
 POST /api/v1/public/walls/{shareCode}/messages
 GET /api/v1/walls/{wallId}/messages
 ```
+
+公开写接口具备 Redis 分级限流。超过限制时返回 `429 RATE_LIMITED` 和 `Retry-After`。
 
 ## 测试
 

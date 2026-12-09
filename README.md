@@ -49,10 +49,12 @@ docker compose up -d mysql redis
 
 ```bash
 cd backend
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
 后端默认运行在 `http://localhost:8080`。
+
+`local` profile 会使用仅供开发环境的默认加密密钥。生产环境不得启用该 profile，必须显式提供 `MESSAGE_ENCRYPTION_KEY`。
 
 ### 3. 启动前端
 
@@ -79,6 +81,8 @@ curl http://localhost:8080/actuator/health
 - 每条祝福使用 AES-GCM 加密保存，并分配固定装饰槽位；
 - 锁定前通过公开接口和管理接口都无法读取留言正文、昵称或时间；
 - 到达服务器解锁时间后，树主人可以阅读全部祝福；
+- 登录、注册和留言均接入 Redis 分级限流；
+- 401、403、CSRF 失败和 429 均返回结构化 JSON 错误；
 - 首页、登录、注册、个人中心、创建、公开树和管理页均已接入真实接口。
 
 ## 开发文档

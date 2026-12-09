@@ -31,7 +31,7 @@ Christmas Wish 是一个以圣诞树留言墙为首发形态的节日主题留�
 | 持久化 | Spring Data JPA、MySQL 8.4 | 用户、留言墙、留言和装饰数据 |
 | 数据迁移 | Flyway | 数据库结构版本管理 |
 | 加密 | AES-GCM | 留言正文和署名密文 |
-| 测试 | JUnit 5、MockMvc、H2、Vitest | 集成测试和前端单元测试 |
+| 测试 | JUnit 5、MockMvc、H2、Vitest | 集成测试、限流测试和前端单元测试 |
 | 视觉检查 | Hallmark、Puppeteer Core | 响应式渲染和设计门禁 |
 | 本地环境 | Docker Compose | MySQL 与 Redis |
 
@@ -191,7 +191,16 @@ Flyway 基线包含：
 
 ### 6.4 当前安全限制
 
-`application.yml` 中存在仅用于本地启动的默认开发密钥。生产环境必须设置独立 `MESSAGE_ENCRYPTION_KEY`，并将 `SESSION_COOKIE_SECURE` 设为 `true`。当前版本尚未实现登录限流、留言限流、验证码和内容审核。
+开发密钥只存在于 `application-local.yml`。默认与生产配置要求显式设置 `MESSAGE_ENCRYPTION_KEY`，缺失时应用在启动阶段失败。已验证无密钥的 `prod` profile 无法启动。
+
+当前已实现 Redis 固定窗口限流：
+
+- 登录：同一客户端 15 分钟 10 次；
+- 注册：同一客户端 1 小时 5 次；
+- 留言：同一客户端与同一棵树 1 分钟 5 次、每天 30 次；
+- Redis 限流服务不可用时 fail-closed，返回 503。
+
+401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前仍缺少验证码、内容审核和运营后台。
 
 ## 7. API 清单
 
@@ -247,7 +256,7 @@ Hallmark 最终扫描：
 
 ### 自动化
 
-- 后端 3 个测试通过；
+- 后端 6 个测试通过；
 - 前端 2 个单元测试通过；
 - TypeScript 构建通过；
 - Vite 生产构建通过；
@@ -263,6 +272,8 @@ Hallmark 最终扫描：
 - 解锁前管理接口返回 423；
 - 到期后墙主人可以读取留言；
 - 未登录用户不能读取私有留言。
+- 连续第 11 次错误登录和第 6 次同一棵树留言触发 429；
+- 未登录和 CSRF 失败返回结构化 JSON。
 
 ### 真实环境
 
@@ -274,6 +285,12 @@ Hallmark 最终扫描：
 ```
 
 同时验证了 375px 手机布局、公开页和 Hallmark 渲染检查。
+
+真实 Redis 限流验证结果为：
+
+```text
+10 次 401 → 第 11 次 429 RATE_LIMITED
+```
 
 ## 10. 本地运行
 

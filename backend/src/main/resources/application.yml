@@ -56,4 +56,4 @@ info:
 
 app:
   security:
-    message-master-key: ${MESSAGE_ENCRYPTION_KEY:VGhpcy1pcy1hLWRldi1vbmx5LWtleS0zMi1ieXRlcyE=}
+    message-master-key: ${MESSAGE_ENCRYPTION_KEY}
