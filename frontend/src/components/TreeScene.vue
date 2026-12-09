@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import treeImage from '../assets/tree-concept.png'
 import { DEFAULT_THEME_CONFIG, selectionFromTheme } from '../lib/theme'
 import type { Decoration, ThemeConfig } from '../lib/types'
+import { christmasTreeManifest } from '../themes/christmas-tree/manifest'
 
 const props = withDefaults(
   defineProps<{
@@ -12,6 +12,7 @@ const props = withDefaults(
     locked?: boolean
     compact?: boolean
     theme?: ThemeConfig | null
+    ceremony?: 'still' | 'inviting' | 'opening'
   }>(),
   {
     decorations: () => [],
@@ -19,6 +20,7 @@ const props = withDefaults(
     locked: true,
     compact: false,
     theme: () => DEFAULT_THEME_CONFIG,
+    ceremony: 'still',
   },
 )
 
@@ -56,6 +58,13 @@ function decorationStyle(index: number) {
 
 const displayedDecorations = computed(() => props.decorations.slice(0, 36))
 const theme = computed(() => selectionFromTheme(props.theme))
+const imageLayers = christmasTreeManifest.layers.filter((layer) => layer.type === 'image')
+const slotLayer = christmasTreeManifest.layers.find(
+  (layer) => layer.type === 'slots',
+)
+const topperLayer = christmasTreeManifest.layers.find(
+  (layer) => layer.type === 'topper',
+)
 </script>
 
 <template>
@@ -67,20 +76,44 @@ const theme = computed(() => selectionFromTheme(props.theme))
       },
       `tree-scene--background-${theme.background}`,
       `tree-scene--palette-${theme.palette}`,
+      `tree-scene--ceremony-${ceremony}`,
     ]"
     data-slot="tree-preview"
     data-alt="A softly lit Christmas tree with warm ornaments"
     data-kind="product"
     :aria-label="`${title}的圣诞树预览`"
   >
-    <img
-      :src="treeImage"
-      width="260"
-      height="400"
-      :alt="`${title}的圣诞树`"
-      :loading="compact ? 'lazy' : 'eager'"
-    />
-    <span class="tree-scene__topper" data-keep aria-hidden="true">
+    <template v-for="layer in imageLayers" :key="layer.id">
+      <picture
+        v-for="image in layer.images"
+        :key="image.id"
+        class="tree-layer"
+        :class="[
+          `tree-layer--${layer.id}`,
+          `tree-layer--${image.id}`,
+          image.animation ? `tree-layer--motion-${image.animation}` : '',
+        ]"
+        :style="{ zIndex: layer.zIndex }"
+      >
+        <source v-if="image.avif" :srcset="image.avif" type="image/avif" />
+        <source v-if="image.webp" :srcset="image.webp" type="image/webp" />
+        <img
+          :src="image.src"
+          width="520"
+          height="800"
+          :alt="layer.id === 'scene' ? `${title}的圣诞树` : ''"
+          :aria-hidden="layer.id !== 'scene'"
+          :loading="compact ? 'lazy' : 'eager'"
+          draggable="false"
+        />
+      </picture>
+    </template>
+    <span
+      class="tree-scene__topper"
+      :style="{ zIndex: topperLayer?.zIndex }"
+      data-keep
+      aria-hidden="true"
+    >
       <svg v-if="theme.topper === 'star'" viewBox="0 0 64 64">
         <path
           d="M32 5l7.6 17.1 18.6 1.7-14.1 12.3 4.2 18.2L32 45l-16.3 9.3 4.2-18.2L5.8 23.8l18.6-1.7z"
@@ -107,7 +140,7 @@ const theme = computed(() => selectionFromTheme(props.theme))
         `tree-ornament--${decoration.kind}`,
         `tree-ornament--${decoration.variant}`,
       ]"
-      :style="decorationStyle(index)"
+      :style="{ ...decorationStyle(index), zIndex: slotLayer?.zIndex }"
       data-keep
       role="img"
       :aria-label="locked ? '一份尚未开启的祝福' : '一份祝福'"

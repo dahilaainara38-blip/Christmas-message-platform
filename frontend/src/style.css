@@ -286,8 +286,12 @@ button {
   outline-offset: -1px;
 }
 
-.tree-scene--background-snow-night > img {
+.tree-scene--background-snow-night .tree-layer--scene img {
   filter: saturate(0.94) brightness(0.92) contrast(1.03);
+}
+
+.tree-scene--background-snow-night .tree-layer--background img {
+  filter: saturate(0.96) brightness(0.9);
 }
 
 .tree-scene--background-forest-dawn {
@@ -298,8 +302,12 @@ button {
   );
 }
 
-.tree-scene--background-forest-dawn > img {
+.tree-scene--background-forest-dawn .tree-layer--scene img {
   filter: saturate(0.82) brightness(1.12) sepia(0.08);
+}
+
+.tree-scene--background-forest-dawn .tree-layer--background img {
+  filter: saturate(0.78) brightness(1.16) sepia(0.08);
 }
 
 .tree-scene--palette-champagne-gold {
@@ -317,7 +325,7 @@ button {
   );
 }
 
-.tree-scene--palette-snow-silver > img {
+.tree-scene--palette-snow-silver .tree-layer--scene img {
   filter: saturate(0.64) brightness(1.04) hue-rotate(-8deg);
 }
 
@@ -325,19 +333,126 @@ button {
   width: min(100%, 380px);
 }
 
-.tree-scene > img {
+.tree-layer {
   position: absolute;
   inset: 0;
-  z-index: var(--z-base);
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+}
+
+.tree-layer > img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  user-select: none;
+}
+
+.tree-layer--background {
+  background: var(--color-paper);
+}
+
+.tree-layer--scene {
+  inset: 0;
+}
+
+.tree-layer--lighting {
+  opacity: 0.18;
+  mix-blend-mode: screen;
+}
+
+.tree-layer--snowfall {
+  opacity: 0.42;
+  mix-blend-mode: screen;
+}
+
+.tree-layer--motion-light-pulse > img {
+  animation: layer-light-pulse 4.8s var(--ease-in-out) infinite alternate;
+}
+
+.tree-layer--motion-snow-drift > img {
+  animation: layer-snow-drift 18s linear infinite;
+}
+
+.tree-scene--ceremony-inviting .tree-layer--lighting {
+  opacity: 0.88;
+}
+
+.tree-scene--ceremony-opening .tree-layer--scene {
+  animation: layer-scene-open 900ms var(--ease-out) both;
+}
+
+.tree-scene--ceremony-opening .tree-layer--lighting {
+  animation: layer-lights-open 900ms var(--ease-out) both;
+}
+
+.tree-scene--ceremony-opening .tree-scene__topper {
+  animation: layer-topper-open 900ms var(--ease-out) both;
+}
+
+@keyframes layer-light-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.008);
+  }
+}
+
+@keyframes layer-snow-drift {
+  from {
+    transform: translateY(-3%);
+  }
+  to {
+    transform: translateY(3%);
+  }
+}
+
+@keyframes layer-scene-open {
+  from {
+    opacity: 0.72;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes layer-lights-open {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+}
+
+@keyframes layer-topper-open {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
 }
 
 .tree-scene::before {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 15;
   content: "";
   pointer-events: none;
   background: var(--scene-wash);
@@ -346,7 +461,7 @@ button {
 .tree-scene::after {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 16;
   content: "";
   pointer-events: none;
   background: linear-gradient(
@@ -358,7 +473,6 @@ button {
 
 .tree-scene__topper {
   position: absolute;
-  z-index: 3;
   top: 1.4%;
   left: 53%;
   display: grid;
@@ -391,7 +505,7 @@ button {
   right: var(--space-lg);
   bottom: var(--space-lg);
   left: var(--space-lg);
-  z-index: 4;
+  z-index: 60;
   display: flex;
   align-items: end;
   justify-content: space-between;
@@ -1010,6 +1124,31 @@ button {
   align-content: center;
   max-width: 900px;
   padding-block: var(--space-2xl);
+}
+
+.unlock-sealed--with-tree {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 5fr);
+  justify-items: stretch;
+  max-width: 1240px;
+  gap: var(--space-2xl);
+  align-items: center;
+}
+
+.unlock-sealed__copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.unlock-sealed__copy > p:not(.unlock-sealed__number) {
+  max-width: 42ch;
+  color: var(--color-muted);
+  line-height: 1.75;
+}
+
+.unlock-sealed--with-tree .tree-scene {
+  justify-self: end;
 }
 
 .unlock-sealed h1,
@@ -1703,6 +1842,14 @@ button {
 
   .theme-option-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .unlock-sealed--with-tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .unlock-sealed--with-tree .tree-scene {
+    justify-self: stretch;
   }
 
   .form-panel,

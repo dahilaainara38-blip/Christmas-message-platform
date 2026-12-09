@@ -2,18 +2,20 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
+import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api, isUnauthorized } from '../lib/api'
 import { formatShanghaiDate } from '../lib/format'
-import type { PrivateMessage, WallDetail } from '../lib/types'
+import type { PrivateMessage, ThemeConfig, WallDetail } from '../lib/types'
 import { useAuth } from '../stores/auth'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
 const wall = ref<WallDetail | null>(null)
+const theme = ref<ThemeConfig | null>(null)
 const messages = ref<PrivateMessage[]>([])
 const state = ref<'loading' | 'locked' | 'empty' | 'ready' | 'error'>('loading')
-const phase = ref<'sealed' | 'reading' | 'complete'>('sealed')
+const phase = ref<'sealed' | 'opening' | 'reading' | 'complete'>('sealed')
 const currentIndex = ref(0)
 const error = ref('')
 const deleting = ref(false)
@@ -36,6 +38,11 @@ async function load() {
       return
     }
     wall.value = await api.wall(wallId.value)
+    try {
+      theme.value = (await api.wallTheme(wallId.value)).config
+    } catch {
+      // Theme availability should never prevent the owner from reading blessings.
+    }
     if (wall.value.locked) {
       state.value = 'locked'
       return
@@ -63,6 +70,9 @@ async function load() {
 async function openGift() {
   const firstUnread = messages.value.findIndex((message) => !message.openedAt)
   currentIndex.value = firstUnread >= 0 ? firstUnread : 0
+  phase.value = 'opening'
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  await new Promise((resolve) => window.setTimeout(resolve, reducedMotion ? 120 : 900))
   phase.value = 'reading'
   await openCurrent()
 }
@@ -158,13 +168,37 @@ onMounted(load)
       </div>
 
       <template v-else-if="wall">
-        <section v-if="phase === 'sealed'" class="unlock-sealed">
-          <p class="unlock-sealed__number">{{ messages.length }}</p>
-          <h1>一份礼物，等你亲手打开</h1>
-          <p>来自朋友的祝福已经藏在树里。现在，一封一封地读吧。</p>
-          <button class="button button--primary" type="button" @click="openGift">
-            开启我的圣诞礼物
-          </button>
+        <section
+          v-if="phase === 'sealed' || phase === 'opening'"
+          class="unlock-sealed unlock-sealed--with-tree"
+        >
+          <div class="unlock-sealed__copy">
+            <p class="unlock-sealed__number">{{ messages.length }}</p>
+            <h1>{{ phase === 'opening' ? '正在点亮树上的祝福' : '一份礼物，等你亲手打开' }}</h1>
+            <p>
+              {{
+                phase === 'opening'
+                  ? '灯串一层层亮起，第一封祝福马上出现。'
+                  : '来自朋友的祝福已经藏在树里。现在，一封一封地读吧。'
+              }}
+            </p>
+            <button
+              v-if="phase === 'sealed'"
+              class="button button--primary"
+              type="button"
+              @click="openGift"
+            >
+              开启我的圣诞礼物
+            </button>
+          </div>
+          <TreeScene
+            :title="wall.title"
+            :message-count="messages.length"
+            :decorations="[]"
+            :locked="true"
+            :theme="theme"
+            :ceremony="phase === 'opening' ? 'opening' : 'inviting'"
+          />
         </section>
 
         <section v-else-if="phase === 'reading' && current" class="unlock-reader">
