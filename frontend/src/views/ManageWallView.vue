@@ -18,6 +18,12 @@ const state = ref<'loading' | 'locked' | 'unlocked' | 'error'>('loading')
 const error = ref('')
 const actionBusy = ref(false)
 const copyStatus = ref('')
+const reportingId = ref<string | null>(null)
+const reportReason = ref<'INAPPROPRIATE' | 'SPAM' | 'PRIVACY' | 'OTHER'>('INAPPROPRIATE')
+const reportDetail = ref('')
+const reportBusy = ref(false)
+const reportNotice = ref('')
+const reportError = ref('')
 
 const wallId = computed(() => String(route.params.wallId))
 const shareUrl = computed(() =>
@@ -70,6 +76,29 @@ async function toggleAccepting() {
     error.value = reason instanceof ApiError ? reason.message : '留言状态没有更新。'
   } finally {
     actionBusy.value = false
+  }
+}
+
+async function submitReport(messageId: string) {
+  reportBusy.value = true
+  reportNotice.value = ''
+  reportError.value = ''
+  try {
+    await api.reportMessage(
+      wallId.value,
+      messageId,
+      reportReason.value,
+      reportDetail.value,
+    )
+    reportNotice.value = '举报已提交，运营人员会尽快处理。'
+    reportingId.value = null
+    reportDetail.value = ''
+    reportReason.value = 'INAPPROPRIATE'
+  } catch (reason) {
+    reportError.value =
+      reason instanceof ApiError ? reason.message : '举报没有提交成功，请稍后再试。'
+  } finally {
+    reportBusy.value = false
   }
 }
 
@@ -160,13 +189,57 @@ onMounted(load)
           <ol v-else class="message-list">
             <li v-for="(message, index) in messages" :key="message.id" class="message-item">
               <p class="message-item__index">{{ String(index + 1).padStart(2, '0') }}</p>
-              <blockquote>{{ message.content }}</blockquote>
+              <div>
+                <blockquote>{{ message.content }}</blockquote>
+                <div v-if="reportingId === message.id" class="report-form">
+                  <div class="field">
+                    <label :for="`report-reason-${message.id}`">举报原因</label>
+                    <select :id="`report-reason-${message.id}`" v-model="reportReason">
+                      <option value="INAPPROPRIATE">不适宜的内容</option>
+                      <option value="SPAM">垃圾或广告</option>
+                      <option value="PRIVACY">涉及隐私</option>
+                      <option value="OTHER">其他</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label :for="`report-detail-${message.id}`">补充说明</label>
+                    <input
+                      :id="`report-detail-${message.id}`"
+                      v-model="reportDetail"
+                      type="text"
+                      maxlength="500"
+                    />
+                  </div>
+                  <div class="report-actions">
+                    <button
+                      class="button button--primary"
+                      type="button"
+                      :disabled="reportBusy"
+                      @click="submitReport(message.id)"
+                    >
+                      {{ reportBusy ? '提交中' : '提交举报' }}
+                    </button>
+                    <button class="button button--quiet" type="button" @click="reportingId = null">
+                      取消
+                    </button>
+                  </div>
+                  <p v-if="reportError" class="notice notice--error" role="alert">
+                    {{ reportError }}
+                  </p>
+                </div>
+              </div>
               <footer>
                 <span>{{ message.senderName || '匿名好友' }}</span>
                 <time :datetime="message.createdAt">{{ formatShanghaiDate(message.createdAt) }}</time>
+                <button class="text-button" type="button" @click="reportingId = message.id">
+                  举报
+                </button>
               </footer>
             </li>
           </ol>
+          <p v-if="reportNotice" class="notice notice--success" role="status">
+            {{ reportNotice }}
+          </p>
         </section>
 
         <p v-if="error" class="notice notice--error" role="alert">{{ error }}</p>

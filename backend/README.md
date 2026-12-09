@@ -41,6 +41,13 @@ GET /api/v1/walls/{wallId}/messages
 GET /api/v1/admin/messages/quarantine
 POST /api/v1/admin/messages/{messageId}/approve
 POST /api/v1/admin/messages/{messageId}/reject
+POST /api/v1/admin/messages/{messageId}/restore
+GET /api/v1/admin/messages/hidden
+GET /api/v1/admin/reports
+POST /api/v1/admin/reports/{reportId}/resolve
+POST /api/v1/public/captcha/challenge
+POST /api/v1/public/captcha/verify
+POST /api/v1/walls/{wallId}/messages/{messageId}/reports
 ```
 
 公开写接口具备 Redis 分级限流。超过限制时返回 `429 RATE_LIMITED` 和 `Retry-After`。

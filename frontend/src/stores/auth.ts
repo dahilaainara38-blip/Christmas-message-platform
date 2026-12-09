@@ -35,8 +35,8 @@ async function restore(): Promise<User | null> {
   return restorePromise
 }
 
-async function login(email: string, password: string): Promise<User> {
-  const currentUser = await api.login({ email, password })
+async function login(email: string, password: string, captchaToken?: string): Promise<User> {
+  const currentUser = await api.login({ email, password }, captchaToken)
   user.value = currentUser
   hydrated.value = true
   return currentUser

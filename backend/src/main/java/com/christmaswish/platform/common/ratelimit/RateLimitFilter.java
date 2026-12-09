@@ -1,5 +1,6 @@
 package com.christmaswish.platform.common.ratelimit;
 
+import com.christmaswish.platform.captcha.CaptchaService;
 import com.christmaswish.platform.common.web.JsonErrorWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -7,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -24,13 +26,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Logger LOGGER = LoggerFactory.getLogger(RateLimitFilter.class);
     private static final Pattern MESSAGE_PATH =
             Pattern.compile("^/api/v1/public/walls/([^/]+)/messages$");
+    public static final String CAPTCHA_HEADER = "X-Captcha-Token";
 
     private final RateLimitService rateLimitService;
     private final JsonErrorWriter errorWriter;
+    private final CaptchaService captchaService;
 
-    public RateLimitFilter(RateLimitService rateLimitService, JsonErrorWriter errorWriter) {
+    public RateLimitFilter(
+            RateLimitService rateLimitService,
+            JsonErrorWriter errorWriter,
+            CaptchaService captchaService) {
         this.rateLimitService = rateLimitService;
         this.errorWriter = errorWriter;
+        this.captchaService = captchaService;
     }
 
     @Override
@@ -50,6 +58,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                         consume("auth-login", client(request), 10, Duration.ofMinutes(15));
                 case "/api/v1/auth/register" ->
                         consume("auth-register", client(request), 5, Duration.ofHours(1));
+                case "/api/v1/public/captcha/challenge" ->
+                        consume("captcha-challenge", client(request), 10, Duration.ofMinutes(1));
+                case "/api/v1/public/captcha/verify" ->
+                        consume("captcha-verify", client(request), 10, Duration.ofMinutes(1));
                 default -> messageDecision(request, path);
             };
 
@@ -61,12 +73,33 @@ public class RateLimitFilter extends OncePerRequestFilter {
             addHeaders(response, decision);
             if (!decision.allowed()) {
                 response.setHeader("Retry-After", Long.toString(decision.retryAfterSeconds()));
+                if (path.startsWith("/api/v1/public/captcha/")) {
+                    errorWriter.write(
+                            request,
+                            response,
+                            HttpStatus.TOO_MANY_REQUESTS.value(),
+                            "RATE_LIMITED",
+                            "验证码请求太频繁，请稍后再试。");
+                    return;
+                }
+                String captchaToken = request.getHeader(CAPTCHA_HEADER);
+                if (captchaService.consumeToken(captchaToken)) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 errorWriter.write(
                         request,
                         response,
                         HttpStatus.TOO_MANY_REQUESTS.value(),
-                        "RATE_LIMITED",
-                        "请求太频繁，请稍后再试。");
+                        captchaToken == null || captchaToken.isBlank()
+                                ? "CAPTCHA_REQUIRED"
+                                : "CAPTCHA_INVALID",
+                        "请完成安全验证后继续。",
+                        Map.of(
+                                "challengeEndpoint",
+                                "/api/v1/public/captcha/challenge",
+                                "header",
+                                CAPTCHA_HEADER));
                 return;
             }
             filterChain.doFilter(request, response);

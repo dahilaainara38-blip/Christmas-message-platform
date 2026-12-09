@@ -38,6 +38,7 @@ class CoreFlowIntegrationTests {
 
     @BeforeEach
     void seedCatalog() {
+        jdbcTemplate.update("delete from content_report");
         jdbcTemplate.update("delete from wall_decoration");
         jdbcTemplate.update("delete from wall_message");
         jdbcTemplate.update("delete from wall_theme");

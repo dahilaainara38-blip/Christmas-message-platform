@@ -85,7 +85,31 @@ export interface QuarantinedMessage {
   content: string
   senderName: string | null
   displayMode: 'NAMED' | 'ANONYMOUS'
-  moderationStatus: 'QUARANTINED' | 'APPROVED' | 'REJECTED'
+  moderationStatus: 'QUARANTINED' | 'APPROVED' | 'HIDDEN' | 'REJECTED'
   reasonCode: string | null
   createdAt: string
+}
+
+export interface AdminReport {
+  id: string
+  wallId: string
+  messageId: string
+  wallTitle: string
+  content: string
+  reasonCode: string
+  detail: string | null
+  status: string
+  messageStatus: string
+  createdAt: string
+}
+
+export interface CaptchaChallenge {
+  challengeId: string
+  prompt: string
+  expiresAt: string
+}
+
+export interface CaptchaVerification {
+  token: string
+  expiresAt: string
 }

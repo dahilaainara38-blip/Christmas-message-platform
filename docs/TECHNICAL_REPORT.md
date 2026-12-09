@@ -95,6 +95,8 @@ frontend/src/
 | `message` | 留言提交、加密、解密和装饰分配 |
 | `moderation` | 规则审核、隔离状态和审核配置 |
 | `admin` | 管理员队列、审核决定和审计日志 |
+| `captcha` | 一次性挑战、验证 Token 和 Redis 存储 |
+| `report` | 树主人举报和举报记录 |
 | `festival` | 圣诞节日目录 |
 | `theme` | 主题模板和默认配置 |
 | `common` | 请求 ID、异常响应、ID 和分享码生成 |
@@ -201,7 +203,19 @@ Flyway 基线包含：
 
 管理员角色不会由公开注册自动获得。配置邮箱对应的账户必须先存在，服务器启动时才执行角色提升。
 
-### 6.5 当前安全限制
+### 6.5 验证码与举报
+
+文字规则审核已经和用户举报流程结合：
+
+- 树主人只能在解锁后举报自己墙上的可见留言；
+- 同一留言不能重复创建未处理举报；
+- 管理员可以隐藏留言或驳回举报；
+- 隐藏留言从公开数量和装饰层移除，但可以在运营页恢复；
+- 隐藏、恢复、驳回都会写入审计日志。
+
+接近登录或留言限流阈值时，后端返回 `CAPTCHA_REQUIRED`。用户完成一次性题目后获得 5 分钟有效的验证 Token，该 Token 只能放行一次请求。当前提供本地开发挑战；生产环境仍应通过同一服务边界替换为正式验证码服务。
+
+### 6.6 当前安全限制
 
 开发密钥只存在于 `application-local.yml`。默认与生产配置要求显式设置 `MESSAGE_ENCRYPTION_KEY`，缺失时应用在启动阶段失败。已验证无密钥的 `prod` profile 无法启动。
 
@@ -212,7 +226,7 @@ Flyway 基线包含：
 - 留言：同一客户端与同一棵树 1 分钟 5 次、每天 30 次；
 - Redis 限流服务不可用时 fail-closed，返回 503。
 
-401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前仍缺少验证码，规则审核也尚未替换为可扩展的审核服务。
+401、403、CSRF 校验失败和 429 均返回统一 JSON 错误。当前验证码是本地开发挑战，正式生产供应商尚未接入；规则审核也尚未替换为可扩展的审核服务。
 
 ## 7. API 清单
 
@@ -236,6 +250,13 @@ Flyway 基线包含：
 | GET | `/api/v1/admin/messages/quarantine` | 管理员 | 隔离留言队列 |
 | POST | `/api/v1/admin/messages/{id}/approve` | 管理员 | 批准并挂树 |
 | POST | `/api/v1/admin/messages/{id}/reject` | 管理员 | 拒绝留言 |
+| POST | `/api/v1/admin/messages/{id}/restore` | 管理员 | 恢复已隐藏留言 |
+| GET | `/api/v1/admin/messages/hidden` | 管理员 | 已隐藏留言 |
+| GET | `/api/v1/admin/reports` | 管理员 | 待处理举报 |
+| POST | `/api/v1/admin/reports/{id}/resolve` | 管理员 | 隐藏或驳回举报 |
+| POST | `/api/v1/public/captcha/challenge` | 公开 | 获取一次性挑战 |
+| POST | `/api/v1/public/captcha/verify` | 公开 | 验证并获取 Token |
+| POST | `/api/v1/walls/{id}/messages/{messageId}/reports` | 墙主人且已解锁 | 举报留言 |
 
 错误响应统一包含 `code`、`message`、`requestId` 和可选 `details`。
 
@@ -271,7 +292,7 @@ Hallmark 最终扫描：
 
 ### 自动化
 
-- 后端 7 个测试通过；
+- 后端 9 个测试通过；
 - 前端 2 个单元测试通过；
 - TypeScript 构建通过；
 - Vite 生产构建通过；
@@ -294,6 +315,10 @@ Hallmark 最终扫描：
 - 管理员拒绝后留言保持不可见；
 - 非管理员不能访问审核队列；
 - 批准和拒绝操作写入审计日志。
+- 第 11 次错误登录要求验证码；
+- 验证 Token 只能放行一次请求；
+- 举报后隐藏会从公开树移除留言；
+- 管理员可恢复隐藏留言或驳回举报。
 
 ### 真实环境
 

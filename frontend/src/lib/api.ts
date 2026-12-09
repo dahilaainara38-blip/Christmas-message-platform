@@ -1,4 +1,7 @@
 import type {
+  AdminReport,
+  CaptchaChallenge,
+  CaptchaVerification,
   MessageDraft,
   PlatformStatus,
   PrivateMessage,
@@ -56,11 +59,15 @@ async function ensureCsrf(force = false): Promise<string> {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
+  headers?: Record<string, string>
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...options.headers,
+  }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
@@ -114,8 +121,12 @@ export const api = {
   },
   register: (input: { email: string; password: string; nickname: string }) =>
     request<User>('/auth/register', { method: 'POST', body: input }),
-  login: async (input: { email: string; password: string }) => {
-    const user = await request<User>('/auth/login', { method: 'POST', body: input })
+  login: async (input: { email: string; password: string }, captchaToken?: string) => {
+    const user = await request<User>('/auth/login', {
+      method: 'POST',
+      body: input,
+      headers: captchaToken ? { 'X-Captcha-Token': captchaToken } : undefined,
+    })
     await ensureCsrf(true)
     return user
   },
@@ -137,9 +148,10 @@ export const api = {
     }),
   publicWall: (shareCode: string) =>
     request<PublicWall>(`/public/walls/${encodeURIComponent(shareCode)}`),
-  submitMessage: (shareCode: string, input: MessageDraft) =>
+  submitMessage: (shareCode: string, input: MessageDraft, captchaToken?: string) =>
     request<SubmitResult>(`/public/walls/${encodeURIComponent(shareCode)}/messages`, {
       method: 'POST',
+      headers: captchaToken ? { 'X-Captcha-Token': captchaToken } : undefined,
       body: {
         content: input.content,
         senderName: input.displayMode === 'NAMED' ? input.senderName : null,
@@ -150,6 +162,8 @@ export const api = {
     request<PrivateMessage[]>(`/walls/${encodeURIComponent(wallId)}/messages`),
   quarantineQueue: () =>
     request<QuarantinedMessage[]>('/admin/messages/quarantine'),
+  hiddenMessages: () =>
+    request<QuarantinedMessage[]>('/admin/messages/hidden'),
   approveMessage: (messageId: string, reason: string) =>
     request<QuarantinedMessage>(
       `/admin/messages/${encodeURIComponent(messageId)}/approve`,
@@ -159,6 +173,34 @@ export const api = {
     request<QuarantinedMessage>(
       `/admin/messages/${encodeURIComponent(messageId)}/reject`,
       { method: 'POST', body: { reason } },
+    ),
+  restoreMessage: (messageId: string, reason: string) =>
+    request<QuarantinedMessage>(
+      `/admin/messages/${encodeURIComponent(messageId)}/restore`,
+      { method: 'POST', body: { reason } },
+    ),
+  openReports: () => request<AdminReport[]>('/admin/reports'),
+  resolveReport: (reportId: string, action: 'HIDE' | 'DISMISS', reason: string) =>
+    request<AdminReport>(`/admin/reports/${encodeURIComponent(reportId)}/resolve`, {
+      method: 'POST',
+      body: { action, reason },
+    }),
+  captchaChallenge: () =>
+    request<CaptchaChallenge>('/public/captcha/challenge', { method: 'POST' }),
+  verifyCaptcha: (challengeId: string, answer: string) =>
+    request<CaptchaVerification>('/public/captcha/verify', {
+      method: 'POST',
+      body: { challengeId, answer },
+    }),
+  reportMessage: (
+    wallId: string,
+    messageId: string,
+    reasonCode: 'INAPPROPRIATE' | 'SPAM' | 'PRIVACY' | 'OTHER',
+    detail: string,
+  ) =>
+    request<{ reportId: string; status: string }>(
+      `/walls/${encodeURIComponent(wallId)}/messages/${encodeURIComponent(messageId)}/reports`,
+      { method: 'POST', body: { reasonCode, detail } },
     ),
 }
 

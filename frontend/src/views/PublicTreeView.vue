@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
+import CaptchaDialog from '../components/CaptchaDialog.vue'
 import CountdownTimer from '../components/CountdownTimer.vue'
 import TreeScene from '../components/TreeScene.vue'
 import { ApiError, api } from '../lib/api'
@@ -13,6 +14,7 @@ const wall = ref<PublicWall | null>(null)
 const state = ref<'loading' | 'ready' | 'error'>('loading')
 const loadError = ref('')
 const dialog = ref<HTMLDialogElement | null>(null)
+const captchaDialog = ref<InstanceType<typeof CaptchaDialog> | null>(null)
 const content = ref('')
 const senderName = ref('')
 const displayMode = ref<'ANONYMOUS' | 'NAMED'>('ANONYMOUS')
@@ -20,6 +22,9 @@ const submitting = ref(false)
 const submitError = ref('')
 const submitSuccess = ref('')
 const shareStatus = ref('')
+const submitForm = () => {
+  void submitMessage()
+}
 
 const shareCode = computed(() => String(route.params.shareCode))
 const shareUrl = computed(() => window.location.href)
@@ -50,15 +55,19 @@ function closeComposer() {
   dialog.value?.close()
 }
 
-async function submitMessage() {
+async function submitMessage(captchaToken?: string) {
   submitError.value = ''
   submitting.value = true
   try {
-    const result = await api.submitMessage(shareCode.value, {
-      content: content.value,
-      senderName: senderName.value,
-      displayMode: displayMode.value,
-    })
+    const result = await api.submitMessage(
+      shareCode.value,
+      {
+        content: content.value,
+        senderName: senderName.value,
+        displayMode: displayMode.value,
+      },
+      captchaToken,
+    )
     content.value = ''
     senderName.value = ''
     displayMode.value = 'ANONYMOUS'
@@ -68,8 +77,17 @@ async function submitMessage() {
     closeComposer()
     await load()
   } catch (reason) {
-    submitError.value =
-      reason instanceof ApiError ? reason.message : '祝福没有送出去，请稍后再试。'
+    if (
+      reason instanceof ApiError &&
+      (reason.code === 'CAPTCHA_REQUIRED' || reason.code === 'CAPTCHA_INVALID')
+    ) {
+      closeComposer()
+      submitError.value = ''
+      captchaDialog.value?.open()
+    } else {
+      submitError.value =
+        reason instanceof ApiError ? reason.message : '祝福没有送出去，请稍后再试。'
+    }
   } finally {
     submitting.value = false
   }
@@ -162,7 +180,7 @@ onMounted(load)
       <h2 id="message-dialog-title">写下一份祝福</h2>
       <p>对方会在解锁那天读到它。</p>
 
-      <form novalidate @submit.prevent="submitMessage">
+      <form novalidate @submit.prevent="submitForm">
         <div class="field">
           <label for="message-content">祝福</label>
           <textarea
@@ -214,5 +232,6 @@ onMounted(load)
         </button>
       </form>
     </dialog>
+    <CaptchaDialog ref="captchaDialog" @verified="submitMessage" />
   </AppShell>
 </template>

@@ -115,6 +115,11 @@ public class WallMessage {
         moderationReasonCode = reasonCode;
     }
 
+    public void hide() {
+        moderationStatus = "HIDDEN";
+        moderationReasonCode = "REPORTED";
+    }
+
     public String getId() {
         return id;
     }

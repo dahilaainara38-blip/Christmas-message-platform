@@ -24,6 +24,16 @@ public class JsonErrorWriter {
             int status,
             String code,
             String message) throws IOException {
+        write(request, response, status, code, message, Map.of());
+    }
+
+    public void write(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            int status,
+            String code,
+            String message,
+            Map<String, String> details) throws IOException {
         response.setStatus(status);
         response.setCharacterEncoding("UTF-8");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -31,7 +41,7 @@ public class JsonErrorWriter {
                 code,
                 message,
                 requestId(request),
-                Map.of()));
+                details));
     }
 
     private String requestId(HttpServletRequest request) {

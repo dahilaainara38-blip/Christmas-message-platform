@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
+import CaptchaDialog from '../components/CaptchaDialog.vue'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../stores/auth'
 
@@ -13,17 +14,27 @@ const email = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const captchaDialog = ref<InstanceType<typeof CaptchaDialog> | null>(null)
 const justRegistered = computed(() => route.query.registered === '1')
 
-async function submit() {
+function submitForm() {
+  void submit()
+}
+
+async function submit(captchaToken?: string) {
   error.value = ''
   loading.value = true
   try {
-    await auth.login(email.value, password.value)
+    await auth.login(email.value, password.value, captchaToken)
     await router.push(typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard')
   } catch (reason) {
-    error.value =
-      reason instanceof ApiError ? reason.message : '登录没有成功，请稍后再试。'
+    if (reason instanceof ApiError && reason.code === 'CAPTCHA_REQUIRED') {
+      captchaDialog.value?.open()
+      error.value = ''
+    } else {
+      error.value =
+        reason instanceof ApiError ? reason.message : '登录没有成功，请稍后再试。'
+    }
   } finally {
     loading.value = false
   }
@@ -44,7 +55,7 @@ async function submit() {
           账户已经创建，请使用刚才的邮箱登录。
         </p>
 
-        <form novalidate @submit.prevent="submit">
+        <form novalidate @submit.prevent="submitForm">
           <div class="field">
             <label for="login-email">邮箱</label>
             <input
@@ -87,5 +98,6 @@ async function submit() {
         </p>
       </section>
     </main>
+    <CaptchaDialog ref="captchaDialog" @verified="submit" />
   </AppShell>
 </template>
