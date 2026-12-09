@@ -84,6 +84,8 @@ curl http://localhost:8080/actuator/health
 ## 开发文档
 
 - [最终版完整开发方案](docs/DEVELOPMENT_PLAN.md)
+- [技术报告](docs/TECHNICAL_REPORT.md)
+- [问题记录与状态总结](docs/ISSUES_AND_STATUS.md)
 - [当前实现状态](docs/IMPLEMENTATION_STATUS.md)
 - [数据库基线迁移](backend/src/main/resources/db/migration/V1__baseline.sql)
 

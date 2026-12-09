@@ -1,0 +1,293 @@
+# Christmas Wish 技术报告
+
+版本：1.0
+
+日期：2026-12-09
+
+对应提交：`6ef45f3`
+
+## 1. 项目概述
+
+Christmas Wish 是一个以圣诞树留言墙为首发形态的节日主题留言平台。创建者可以建立一棵专属圣诞树，邀请朋友通过公开链接留下祝福；祝福会以装饰品形式出现在树上，并在服务器指定的时间统一解锁。
+
+当前版本已经完成第一个可运行的垂直闭环：
+
+```text
+注册登录 → 创建并发布圣诞树 → 分享公开链接
+→ 匿名或署名留言 → 锁定期间隔离正文 → 到期解锁阅读
+```
+
+当前目标不是覆盖完整 PRD，而是先验证产品最核心的参与、分享、等待和解锁体验。
+
+## 2. 技术选型
+
+| 层级 | 技术 | 当前用途 |
+| --- | --- | --- |
+| 前端 | Vue 3、TypeScript、Vite | H5 页面、路由、表单与状态管理 |
+| 路由 | Vue Router | 首页、认证、创建、公开树和管理页 |
+| 后端 | Java 21、Spring Boot 4.2 | 模块化单体 API |
+| 安全 | Spring Security、BCrypt、CSRF | 登录、权限和请求防护 |
+| 会话 | Spring Session、Redis | HttpOnly 服务端会话 |
+| 持久化 | Spring Data JPA、MySQL 8.4 | 用户、留言墙、留言和装饰数据 |
+| 数据迁移 | Flyway | 数据库结构版本管理 |
+| 加密 | AES-GCM | 留言正文和署名密文 |
+| 测试 | JUnit 5、MockMvc、H2、Vitest | 集成测试和前端单元测试 |
+| 视觉检查 | Hallmark、Puppeteer Core | 响应式渲染和设计门禁 |
+| 本地环境 | Docker Compose | MySQL 与 Redis |
+
+选择模块化单体而不是微服务，是因为当前用户、留言墙和留言之间存在清晰且紧密的事务边界。该结构能够降低开发和运维复杂度，同时保留未来拆分异步审核 Worker 或分享资源 Worker 的空间。
+
+## 3. 系统架构
+
+```mermaid
+flowchart LR
+    U[用户浏览器] --> V[Vue 3 H5]
+    V -->|REST /api/v1| B[Spring Boot]
+    B --> S[Spring Security]
+    B --> M[MySQL]
+    B --> R[Redis Session]
+    B --> E[AES-GCM Crypto]
+    B --> F[Flyway]
+```
+
+### 3.1 前端结构
+
+```text
+frontend/src/
+├── components/
+│   ├── AppShell.vue
+│   ├── CountdownTimer.vue
+│   └── TreeScene.vue
+├── lib/
+│   ├── api.ts
+│   ├── format.ts
+│   └── types.ts
+├── stores/auth.ts
+├── views/
+│   ├── HomeView.vue
+│   ├── LoginView.vue
+│   ├── RegisterView.vue
+│   ├── DashboardView.vue
+│   ├── CreateWallView.vue
+│   ├── PublicTreeView.vue
+│   └── ManageWallView.vue
+├── hallmark/
+│   ├── tokens.css
+│   └── base.css
+└── style.css
+```
+
+前端采用轻量组合式架构：
+
+- `api.ts` 统一处理 JSON、Cookie Session 和 CSRF Header；
+- `stores/auth.ts` 管理用户会话，并使用共享 Promise 避免并发恢复会话产生竞态；
+- 页面按路由懒加载；
+- `TreeScene.vue` 将服务端装饰槽位映射为稳定位置；
+- `CountdownTimer.vue` 使用服务器返回的解锁时间进行展示。
+
+### 3.2 后端模块
+
+| 模块 | 职责 |
+| --- | --- |
+| `auth` | 注册、登录、密码哈希、当前用户和退出 |
+| `user` | 当前用户资料接口 |
+| `wall` | 留言墙创建、发布、所有者权限和解锁状态 |
+| `message` | 留言提交、加密、解密和装饰分配 |
+| `festival` | 圣诞节日目录 |
+| `theme` | 主题模板和默认配置 |
+| `common` | 请求 ID、异常响应、ID 和分享码生成 |
+| `publicapi` | 公开平台状态接口 |
+
+核心入口：
+
+- [WallService.java](../backend/src/main/java/com/christmaswish/platform/wall/WallService.java)
+- [MessageService.java](../backend/src/main/java/com/christmaswish/platform/message/MessageService.java)
+- [SecurityConfig.java](../backend/src/main/java/com/christmaswish/platform/common/config/SecurityConfig.java)
+
+## 4. 核心业务流程
+
+### 4.1 创建与发布
+
+1. 登录用户提交标题、收礼人、邀请语和解锁时间；
+2. 后端创建 `DRAFT` 留言墙；
+3. 系统生成随机分享码；
+4. 默认关联已发布的 `christmas-tree` 主题模板；
+5. 发布后墙状态变为 `PUBLISHED`，公开链接可以访问。
+
+### 4.2 留言提交
+
+1. 访客访问 `/tree/{shareCode}`；
+2. 前端请求 CSRF Token；
+3. 访客提交匿名或署名留言；
+4. 后端校验墙状态、容量和字段；
+5. 正文和可选昵称分别使用 AES-GCM 加密；
+6. 创建留言与固定逻辑槽位装饰；
+7. 公开接口仅刷新留言数量和装饰。
+
+### 4.3 解锁阅读
+
+1. 解锁状态由服务器时间与 `unlock_at` 实时计算；
+2. 未解锁时，管理接口返回 `423 MESSAGE_LOCKED`；
+3. 解锁后，后端再次验证当前用户是否为墙主；
+4. 只有通过验证后才解密正文与昵称；
+5. 公开分享链接始终不能读取私密留言。
+
+## 5. 数据设计
+
+Flyway 基线包含：
+
+| 表 | 用途 |
+| --- | --- |
+| `app_user` | 用户账户和密码哈希 |
+| `festival` | 节日目录 |
+| `theme_template` | 模板、能力和默认配置 |
+| `message_wall` | 所有者和墙状态 |
+| `wall_theme` | 当前墙的主题配置 |
+| `wall_message` | 加密留言与署名 |
+| `wall_decoration` | 留言对应的逻辑装饰槽位 |
+| `share_asset` | 二维码与海报预留 |
+| `content_report` | 举报预留 |
+| `audit_log` | 操作审计预留 |
+| `outbox_job` | 异步任务预留 |
+
+迁移文件：
+
+- [V1__baseline.sql](../backend/src/main/resources/db/migration/V1__baseline.sql)
+- [V2__seed_catalog.sql](../backend/src/main/resources/db/migration/V2__seed_catalog.sql)
+
+当前已映射为 JPA 实体的表主要用于垂直闭环；举报、审计、分享资源和异步任务表已建立，但业务逻辑尚未接入。
+
+## 6. 安全与隐私
+
+### 6.1 认证
+
+- 密码使用 BCrypt 12 轮哈希；
+- 会话保存在 Redis；
+- Cookie 使用 HttpOnly 和 SameSite=Lax；
+- 所有写请求需要 CSRF Token；
+- 退出时销毁会话并清除安全上下文。
+
+### 6.2 权限
+
+- 管理接口需要登录；
+- 修改、发布、关闭和读取留言前验证 `owner_user_id`；
+- 分享码只用于公开树访问；
+- 非法所有者访问统一返回 404，避免泄漏资源存在性。
+
+### 6.3 留言加密
+
+每条留言使用 AES-GCM：
+
+- 主密钥从 `MESSAGE_ENCRYPTION_KEY` 读取；
+- 通过 SHA-256 派生每面墙独立的 256 位密钥；
+- 每次加密生成 12 字节随机 Nonce；
+- 使用墙 ID 作为附加认证数据；
+- 正文与昵称分别保存密文和 Nonce。
+
+加密实现：
+
+- [MessageCryptoService.java](../backend/src/main/java/com/christmaswish/platform/message/MessageCryptoService.java)
+- [WallMessage.java](../backend/src/main/java/com/christmaswish/platform/message/WallMessage.java)
+
+### 6.4 当前安全限制
+
+`application.yml` 中存在仅用于本地启动的默认开发密钥。生产环境必须设置独立 `MESSAGE_ENCRYPTION_KEY`，并将 `SESSION_COOKIE_SECURE` 设为 `true`。当前版本尚未实现登录限流、留言限流、验证码和内容审核。
+
+## 7. API 清单
+
+| Method | Endpoint | 权限 | 用途 |
+| --- | --- | --- | --- |
+| GET | `/api/v1/public/status` | 公开 | 平台状态 |
+| GET | `/api/v1/auth/csrf` | 公开 | 获取 CSRF Token |
+| POST | `/api/v1/auth/register` | 公开 | 注册 |
+| POST | `/api/v1/auth/login` | 公开 | 登录 |
+| POST | `/api/v1/auth/logout` | 登录 | 退出 |
+| GET | `/api/v1/users/me` | 登录 | 当前用户 |
+| GET | `/api/v1/walls/my` | 登录 | 我的留言墙 |
+| POST | `/api/v1/walls` | 登录 | 创建草稿 |
+| GET | `/api/v1/walls/{id}` | 墙主人 | 管理详情 |
+| PUT | `/api/v1/walls/{id}` | 墙主人 | 修改墙 |
+| POST | `/api/v1/walls/{id}/publish` | 墙主人 | 发布 |
+| PUT | `/api/v1/walls/{id}/accepting-messages` | 墙主人 | 开关留言 |
+| GET | `/api/v1/public/walls/{shareCode}` | 公开 | 公开树概要 |
+| POST | `/api/v1/public/walls/{shareCode}/messages` | 公开 | 提交留言 |
+| GET | `/api/v1/walls/{id}/messages` | 墙主人且已解锁 | 阅读留言 |
+
+错误响应统一包含 `code`、`message`、`requestId` 和可选 `details`。
+
+## 8. 前端视觉与交互
+
+视觉系统采用 Hallmark Kiln：
+
+- 近黑暖色背景；
+- 奶油白正文；
+- 高对比衬线标题；
+- 琥珀色只用于主要操作和当前状态；
+- 树图作为真实产品视觉，不额外绘制装饰性插图。
+
+已实现：
+
+- 390px 手机与桌面响应式布局；
+- 原生 `<dialog>` 留言弹层；
+- 明确匿名/署名选择；
+- 加载、空、错误、锁定、已解锁和关闭状态；
+- 原生表单校验语义；
+- `prefers-reduced-motion`；
+- 即时键盘焦点环。
+
+Hallmark 最终扫描：
+
+```text
+0 FAIL · 0 WARN · 5 DISMISSED
+```
+
+5 个 DISMISSED 均为静态扫描无法识别全局 `white-space: nowrap` 导致的按钮标签误报。
+
+## 9. 测试与验证
+
+### 自动化
+
+- 后端 3 个测试通过；
+- 前端 2 个单元测试通过；
+- TypeScript 构建通过；
+- Vite 生产构建通过；
+- `npm audit` 为 0 个漏洞。
+
+核心集成测试覆盖：
+
+- 用户注册和登录；
+- 创建、发布和分享；
+- 另一个登录用户无法管理非本人留言墙；
+- 匿名留言提交；
+- 公开响应不包含正文和署名；
+- 解锁前管理接口返回 423；
+- 到期后墙主人可以读取留言；
+- 未登录用户不能读取私有留言。
+
+### 真实环境
+
+已在真实 MySQL 8.4、Redis 7 和 Chrome 中完成：
+
+```text
+注册 → 登录 → 创建 → 发布 → 公开树
+→ 匿名留言 → 锁定检查 → 到期解锁
+```
+
+同时验证了 375px 手机布局、公开页和 Hallmark 渲染检查。
+
+## 10. 本地运行
+
+基础服务当前映射：
+
+- Frontend: `http://127.0.0.1:5173`
+- Backend: `http://127.0.0.1:8080`
+- MySQL: `localhost:3307`
+- Redis: `localhost:6379`
+
+MySQL 使用 `3307` 是因为本机 `3306` 已被其他进程占用。
+
+## 11. 当前结论
+
+当前版本已经证明产品最关键的闭包成立：留言可以安全地收集，在解锁前内容不会经 API 泄露，到期后只有墙主人可以阅读。
+
+不过，当前版本仍适合作为开发与封闭测试版本，不应直接公开运营。上线前至少需要完成限流、内容审核、邮箱验证、密码找回、分享 meta、生产密钥管理和完整 E2E 自动化。
